@@ -39,6 +39,9 @@ class MainWindow(QMainWindow):
 
         if settings.check_updates:
             QTimer.singleShot(4000, self.check_updates)
+            self._update_timer = QTimer(self)        # e de 6 em 6 horas, para eventos longos
+            self._update_timer.timeout.connect(self.check_updates)
+            self._update_timer.start(6 * 3600 * 1000)
 
         if not settings.tutorial_seen:
             self.show_tutorial()
@@ -195,26 +198,29 @@ class MainWindow(QMainWindow):
         TemplateEditor(self, theme_name=self.settings.theme).exec()
 
     def check_updates(self, manual: bool = False):
-        from PySide6.QtCore import QUrl
-        from PySide6.QtGui import QDesktopServices
-
         from broadsport.core import updates
 
+        from .update_dialog import UpdateDialog
         from .widgets import run_async
 
         def done(rel):
             if rel:
-                if QMessageBox.question(self, "Atualização", f"Há uma versão nova ({rel['tag']}). Abrir a página "
-                                        f"de download?") == QMessageBox.StandardButton.Yes:
-                    QDesktopServices.openUrl(QUrl(rel["installer"] or rel["url"]))
+                self.status.showMessage(f"Há uma versão nova: {rel['tag']}", 15000)
+                UpdateDialog(rel, self._quit_for_update, self).exec()
             elif manual:
-                QMessageBox.information(self, "Atualização", "Já tem a versão mais recente.")
+                QMessageBox.information(self, "Atualização", f"Já tem a versão mais recente ({__version__}).")
 
         def fail(err):
             if manual:
                 QMessageBox.warning(self, "Atualização", f"Não foi possível verificar:\n{err}")
 
         run_async(updates.check, done, fail)
+
+    def _quit_for_update(self):
+        from PySide6.QtWidgets import QApplication
+
+        self.close()          # guarda o encontro, pára o vídeo e grava as definições
+        QApplication.quit()
 
     def _about(self):
         QMessageBox.about(self, f"Sobre o {APP_NAME}",

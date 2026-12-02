@@ -64,6 +64,19 @@ jobs:
         shell: pwsh
         run: |
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DAppVersion=${{ steps.ver.outputs.version }} packaging\installer.iss
+      - name: Novidades desta versão (do CHANGELOG.md)
+        if: steps.ver.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          $lines = Get-Content CHANGELOG.md -Encoding utf8
+          $out = @(); $on = $false
+          foreach ($l in $lines) {
+            if ($l -match '^## ') { if ($on) { break }; if ($l -eq "## $v") { $on = $true; continue } }
+            if ($on) { $out += $l }
+          }
+          if ($out.Count -eq 0) { $out = @("Versão $v") }
+          $out -join "`n" | Set-Content dist/notes.md -Encoding utf8
       - uses: softprops/action-gh-release@v2
         if: steps.ver.outputs.skip != 'true'
         with:
@@ -71,4 +84,4 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: BROADSport ${{ steps.ver.outputs.version }}
           files: dist/BROADSport-Setup-*.exe
-          generate_release_notes: true
+          body_path: dist/notes.md

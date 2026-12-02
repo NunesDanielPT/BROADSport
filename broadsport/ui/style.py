@@ -44,6 +44,8 @@ QScrollArea {{ border: none; }}
 QStatusBar {{ background: #0B0E13; color: {MUTED}; }}
 QMenuBar {{ background: #0B0E13; }} QMenuBar::item:selected {{ background: {PANEL_2}; }}
 QMenu {{ background: {PANEL}; border: 1px solid #2A3342; }} QMenu::item:selected {{ background: #2E3B52; }}
+QProgressBar {{ background: #0E1218; border: 1px solid #2E3848; border-radius: 5px; text-align: center; height: 18px; }}
+QProgressBar::chunk {{ background: {ACCENT}; border-radius: 4px; }}
 QFrame#Card {{ background: {PANEL}; border: 1px solid #2A3342; border-radius: 12px; }}
 QFrame#Card:hover {{ border-color: {ACCENT}; }}
 QCheckBox::indicator, QRadioButton::indicator {{ width: 16px; height: 16px; }}

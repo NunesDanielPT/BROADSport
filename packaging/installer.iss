@@ -19,6 +19,9 @@ ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
 ShowLanguageDialog=yes
 UninstallDisplayIcon={app}\BROADSport.exe
+SetupIconFile=icon.ico
+CloseApplications=yes
+RestartApplications=no
 
 [Languages]
 Name: "pt"; MessagesFile: "compiler:Languages\Portuguese.isl"
@@ -36,3 +39,11 @@ Name: "{autodesktop}\BROADSport"; Filename: "{app}\BROADSport.exe"; Tasks: deskt
 
 [Run]
 Filename: "{app}\BROADSport.exe"; Description: "{cm:LaunchProgram,BROADSport}"; Flags: nowait postinstall skipifsilent
+; atualização feita pela própria app (/UPDATE=1): reabrir o programa no fim
+Filename: "{app}\BROADSport.exe"; Flags: nowait; Check: IsAppUpdate
+
+[Code]
+function IsAppUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;

@@ -61,9 +61,9 @@ python tools/render_overlays.py overlay-previews     # gera PNGs de todos os gra
 
 ## Publicar uma versão nova
 
-Suba `__version__` em `broadsport/version.py` e faça push para `main`. O GitHub Actions corre os
+Suba `__version__` em `broadsport/version.py`, escreva as novidades no `CHANGELOG.md` (secção `## x.y.z`) e faça push para `main`. O GitHub Actions corre os
 testes, cria o `.exe`, o instalador (com escolha PT/EN) e publica a release `vX.Y.Z` sozinho.
-A app avisa ao abrir quando há versão nova. Também está no catálogo do **ShowKit** (instala e atualiza a partir das Releases).
+A app verifica ao abrir (e de 6 em 6 horas): mostra as novidades do `CHANGELOG.md`, descarrega, instala e volta a abrir sozinha. Também em Ajuda ▸ Procurar atualizações. Também está no catálogo do **ShowKit** (instala e atualiza a partir das Releases).
 
 ## Documentação (para alterar sem precisar do Claude)
 
