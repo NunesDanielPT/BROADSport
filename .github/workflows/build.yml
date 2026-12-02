@@ -50,6 +50,7 @@ jobs:
           echo "version=$v" >> $env:GITHUB_OUTPUT
           $assets = gh release view "v$v" --json assets --jq '.assets[].name' 2>$null
           if ($LASTEXITCODE -eq 0 -and ($assets -match '\.exe$')) { echo "skip=true" >> $env:GITHUB_OUTPUT } else { echo "skip=false" >> $env:GITHUB_OUTPUT }
+          exit 0   # "release não encontrada" não é erro
       - uses: actions/setup-python@v5
         if: steps.ver.outputs.skip != 'true'
         with:
