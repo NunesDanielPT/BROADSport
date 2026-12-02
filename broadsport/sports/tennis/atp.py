@@ -52,6 +52,8 @@ def _get(url: str, cfg: dict, binary: bool = False):
     except Exception as exc:  # rede, 403 do Cloudflare, etc.
         raise AtpUnavailable(f"Não foi possível contactar a ATP ({exc}).") from exc
     if binary:
+        if data[:1] == b"<":   # página HTML em vez de imagem
+            raise AtpUnavailable("A ATP devolveu uma página em vez da foto.")
         return data
     try:
         return json.loads(data.decode("utf-8"))
@@ -63,9 +65,23 @@ ID_IN_URL = re.compile(r"/players/(?P<slug>[^/]+)/(?P<id>[a-z0-9]{4})(?:/|$)", r
 
 
 def id_from_url(url: str) -> str | None:
-    """Extrai o ID de um link de perfil: https://www.atptour.com/en/players/jannik-sinner/s0ag/overview -> s0ag"""
-    m = ID_IN_URL.search(url or "")
+    """Extrai o ID de qualquer link de jogador da ATP:
+    .../players/nuno-borges/bt72/overview, .../bt72/player-stats?year=all, .../bt72/bio -> bt72"""
+    m = ID_IN_URL.search((url or "").split("?")[0].split("#")[0] + "/")
     return m.group("id").lower() if m else None
+
+
+def looks_like_atp_link(text: str) -> bool:
+    return "atptour.com" in (text or "") and id_from_url(text) is not None
+
+
+def import_player(atp_id: str) -> dict:
+    """Ficha + foto, prontas para gravar na base de dados."""
+    data = fetch_profile(atp_id)
+    photo = download_headshot(atp_id)
+    if photo:
+        data["photo_path"] = photo
+    return data
 
 
 def search(query: str) -> list[AtpSearchHit]:
@@ -129,7 +145,7 @@ def download_headshot(atp_id: str) -> str | None:
         return None
     folder = data_dir() / "fotos" / "tennis"
     folder.mkdir(parents=True, exist_ok=True)
-    ext = ".png" if img[:4] == b"\x89PNG" else ".jpg"
+    ext = ".png" if img[:4] == b"\x89PNG" else (".webp" if img[8:12] == b"WEBP" else ".jpg")
     path = folder / f"{atp_id}{ext}"
     Path(path).write_bytes(img)
     return str(path)

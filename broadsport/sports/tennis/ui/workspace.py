@@ -52,7 +52,7 @@ class PlayerPicker(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         row = QHBoxLayout()
         self.edit = QLineEdit()
-        self.edit.setPlaceholderText(f"{title}: escreva o nome…")
+        self.edit.setPlaceholderText(f"{title}: escreva o nome ou cole o link da ATP e carregue Enter")
         self.completer = QCompleter([])
         self.completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         self.completer.setFilterMode(Qt.MatchFlag.MatchContains)
@@ -81,6 +81,14 @@ class PlayerPicker(QWidget):
 
     def _enter(self):
         text = self.edit.text().strip()
+        from .. import atp
+        if atp.looks_like_atp_link(text):
+            dlg = PlayerDialog(self.db, {}, self)
+            dlg.atp_link.setText(text)
+            dlg._from_atp()
+            if dlg.exec() and dlg.player_id:
+                self.set_player(self.db.get_player(dlg.player_id))
+            return
         rows = self.db.search_players(text, 2)
         if len(rows) == 1:
             self.set_player(rows[0])

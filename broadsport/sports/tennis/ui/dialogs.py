@@ -7,7 +7,8 @@ import json
 import numpy as np
 from PySide6.QtCore import QPointF, QUrl, Qt
 from PySide6.QtGui import QDesktopServices, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QHeaderView,
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFileDialog, QGridLayout, QHBoxLayout,
+                               QHeaderView, QScrollArea,
                                QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit,
                                QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
@@ -62,6 +63,9 @@ class AtpSearchDialog(QDialog):
 
     def search(self):
         text = self.q.text().strip()
+        if atp.looks_like_atp_link(text):   # colaram um link na caixa de pesquisa
+            self._import(atp.id_from_url(text))
+            return
         if len(text) < 2:
             return
         self.msg.setText("A pesquisar…")
@@ -99,14 +103,7 @@ class AtpSearchDialog(QDialog):
         self.msg.setText(f"A importar {atp_id}…")
         self.import_btn.setEnabled(False)
 
-        def work():
-            data = atp.fetch_profile(atp_id)
-            photo = atp.download_headshot(atp_id)
-            if photo:
-                data["photo_path"] = photo
-            return data
-
-        run_async(work, self._imported, self._import_failed)
+        run_async(lambda: atp.import_player(atp_id), self._imported, self._import_failed)
 
     def _imported(self, data):
         self.player_id = self.db.save_player(data)
@@ -122,27 +119,52 @@ class AtpSearchDialog(QDialog):
 # ---------------------------------------------------------------------------
 
 class PlayerDialog(QDialog):
+    """Ficha do jogador. Cabe em qualquer ecrã: o formulário faz scroll e os botões ficam sempre visíveis."""
+
     def __init__(self, db: TennisDatabase, player: dict | None = None, parent=None):
         super().__init__(parent)
         self.db = db
         self.player = dict(player or {})
         self.player_id: int | None = self.player.get("id")
         self.setWindowTitle("Jogador")
-        self.resize(640, 760)
-        lay = QVBoxLayout(self)
+        self.setSizeGripEnabled(True)
+        outer = QVBoxLayout(self)
+
+        # importar da ATP a partir de um link (qualquer página do jogador serve)
+        atp_row = QHBoxLayout()
+        self.atp_link = QLineEdit()
+        self.atp_link.setPlaceholderText("Cole aqui o link do jogador na ATP (ex.: …/players/nuno-borges/bt72/player-stats)")
+        self.atp_link.returnPressed.connect(self._from_atp)
+        atp_row.addWidget(self.atp_link, 1)
+        self.atp_btn = button("Ler da ATP", self._from_atp, "Primary")
+        atp_row.addWidget(self.atp_btn)
+        outer.addLayout(atp_row)
+        self.atp_msg = label("", "Muted", wrap=True)
+        outer.addWidget(self.atp_msg)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        body = QWidget()
+        body.setObjectName("Page")
+        scroll.setStyleSheet("QScrollArea { background: transparent; }")
+        lay = QVBoxLayout(body)
         top = QHBoxLayout()
         self.photo = QLabel()
-        self.photo.setFixedSize(120, 150)
+        self.photo.setFixedSize(110, 140)
         self.photo.setStyleSheet("background:#0E1218; border:1px solid #2A3342;")
         self.photo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         top.addWidget(self.photo)
         top.addWidget(label("Os campos vazios não aparecem no grafismo.\nAs 'skills' são livres: estilo de jogo, "
                             "superfície preferida, pancada mais forte…", "Muted", wrap=True), 1)
         lay.addLayout(top)
-        form = QFormLayout()
+
+        # formulário em duas colunas para não ficar enorme
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(14)
         self.fields: dict[str, QWidget] = {}
-        for col, text, kind in PLAYER_FIELDS:
-            val = self.player.get(col)
+        row = col = 0
+        for colname, text, kind in PLAYER_FIELDS:
+            val = self.player.get(colname)
             if kind == "int":
                 w = QSpinBox()
                 w.setRange(0, 1_000_000)
@@ -162,30 +184,86 @@ class PlayerDialog(QDialog):
                 edit.textChanged.connect(self._show_photo)
             else:
                 w = QLineEdit(str(val or ""))
-            self.fields[col] = w
-            form.addRow(text, w)
-        lay.addLayout(form)
+            self.fields[colname] = w
+            wide = kind in ("multiline", "file")
+            if wide and col == 1:
+                row, col = row + 1, 0
+            grid.addWidget(label(text), row, col * 2)
+            grid.addWidget(w, row, col * 2 + 1, 1, 3 if wide else 1)
+            if wide:
+                row, col = row + 1, 0
+            else:
+                col += 1
+                if col == 2:
+                    row, col = row + 1, 0
+        lay.addLayout(grid)
         lay.addWidget(label("Skills", "H2"))
         self.skills = QTableWidget(0, 2)
         self.skills.setHorizontalHeaderLabels(["Característica", "Valor"])
         self.skills.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.skills.setMinimumHeight(120)
         try:
             sk = json.loads(self.player.get("skills") or "{}")
         except ValueError:
             sk = {}
         for k, v in sk.items():
             self._add_skill(k, str(v))
-        lay.addWidget(self.skills, 1)
+        lay.addWidget(self.skills)
         sr = QHBoxLayout()
         sr.addWidget(button("+ skill", lambda: self._add_skill("", "")))
         sr.addWidget(button("− skill", lambda: self.skills.removeRow(self.skills.currentRow())))
         sr.addStretch()
         lay.addLayout(sr)
+        scroll.setWidget(body)
+        outer.addWidget(scroll, 1)
+
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         bb.accepted.connect(self.save)
         bb.rejected.connect(self.reject)
-        lay.addWidget(bb)
+        outer.addWidget(bb)
         self._show_photo()
+        if self.player.get("atp_id"):
+            self.atp_link.setText(f"https://www.atptour.com/en/players/-/{self.player['atp_id']}/overview")
+        # tamanho: no máximo 90 % do ecrã
+        screen = (parent.screen() if parent is not None else self.screen()).availableGeometry()
+        self.resize(min(900, int(screen.width() * 0.9)), min(780, int(screen.height() * 0.9)))
+
+    def _from_atp(self):
+        text = self.atp_link.text().strip()
+        pid = atp.id_from_url(text) or (text.lower() if len(text) == 4 and text.isalnum() else None)
+        if not pid:
+            self.atp_msg.setText("Link inválido: deve ter /players/<nome>/<id>/ (ex.: …/nuno-borges/bt72/…).")
+            return
+        self.atp_btn.setEnabled(False)
+        self.atp_msg.setText(f"A ler a ficha e a foto de {pid} na ATP…")
+        run_async(lambda: atp.import_player(pid), self._atp_done, self._atp_failed)
+
+    def _atp_done(self, data: dict):
+        self.atp_btn.setEnabled(True)
+        for colname, _, kind in PLAYER_FIELDS:
+            if colname not in data or data[colname] in (None, ""):
+                continue
+            w = self.fields[colname]
+            if kind == "int":
+                try:
+                    w.setValue(int(data[colname]))
+                except (TypeError, ValueError):
+                    pass
+            elif kind == "file":
+                w.edit.setText(str(data[colname]))
+            elif kind == "multiline":
+                w.setPlainText(str(data[colname]))
+            else:
+                w.setText(str(data[colname]))
+        if not self.fields["short_name"].text() and data.get("last_name"):
+            first = (data.get("first_name") or "")[:1]
+            self.fields["short_name"].setText(f"{first}. {data['last_name']}".upper().strip(". "))
+        self.atp_msg.setText("✔ Dados lidos da ATP. Confirme e carregue em Guardar."
+                             + ("" if data.get("photo_path") else " (A foto não veio — pode escolher uma à mão.)"))
+
+    def _atp_failed(self, err: str):
+        self.atp_btn.setEnabled(True)
+        self.atp_msg.setText(f"⚠ {err}\nPreencha à mão ou tente mais tarde.")
 
     def _add_skill(self, k: str, v: str):
         r = self.skills.rowCount()
