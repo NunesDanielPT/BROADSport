@@ -61,12 +61,8 @@ python tools/render_overlays.py overlay-previews     # gera PNGs de todos os gra
 
 ## Publicar uma versão nova
 
-```
-git tag v0.2.0
-git push origin v0.2.0
-```
-
-O GitHub Actions corre os testes, cria o `.exe`, o instalador (com escolha PT/EN) e publica a Release.
+Suba `__version__` em `broadsport/version.py` e faça push para `main`. O GitHub Actions corre os
+testes, cria o `.exe`, o instalador (com escolha PT/EN) e publica a release `vX.Y.Z` sozinho.
 A app avisa ao abrir quando há versão nova. Também está no catálogo do **ShowKit** (instala e atualiza a partir das Releases).
 
 ## Documentação (para alterar sem precisar do Claude)
