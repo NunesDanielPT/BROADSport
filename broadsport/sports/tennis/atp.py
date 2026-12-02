@@ -109,15 +109,41 @@ def _pick(d: dict, *keys, default=None):
     return default
 
 
+def profile_url(atp_id: str) -> str:
+    """Endereço dos dados do jogador (JSON). Pode abrir-se no browser se a ATP recusar o programa."""
+    return _config()["profile_url"].format(id=atp_id)
+
+
+def headshot_url(atp_id: str) -> str:
+    return _config()["headshot_url"].format(id=atp_id)
+
+
 def fetch_profile(atp_id: str) -> dict[str, Any]:
     """Devolve um dicionário com as colunas da tabela players (ver database.py)."""
     cfg = _config()
-    d = _get(cfg["profile_url"].format(id=atp_id), cfg)
+    return parse_profile(_get(cfg["profile_url"].format(id=atp_id), cfg), atp_id)
+
+
+def parse_profile_text(text: str, atp_id: str = "") -> dict[str, Any]:
+    """Lê os dados que o operador copiou do browser (Ctrl+A, Ctrl+C na página dos dados)."""
+    text = (text or "").strip()
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        raise ValueError("O texto copiado não tem os dados do jogador. Abra a página dos dados e copie tudo.")
+    d = json.loads(text[start:end + 1])
+    if not (d.get("LastName") or d.get("FirstName")):
+        raise ValueError("Os dados copiados não parecem ser de um jogador da ATP.")
+    if not atp_id:
+        atp_id = id_from_url(str(d.get("ScRelativeUrlPlayerProfile", ""))) or ""
+    return parse_profile(d, atp_id)
+
+
+def parse_profile(d: dict, atp_id: str) -> dict[str, Any]:
     birth = _pick(d, "BirthDate", "DateOfBirth") or ""
     plays = _pick(d, "PlayHand.Description", "PlayHand", "Plays") or ""
     backhand = _pick(d, "BackHand.Description", "BackHand") or ""
     return {
-        "atp_id": atp_id.lower(),
+        "atp_id": (atp_id or "").lower(),
         "first_name": _pick(d, "FirstName", "PlayerFirstName", default=""),
         "last_name": _pick(d, "LastName", "PlayerLastName", default=""),
         "country_code": _pick(d, "NatlId", "Nationality.Id", "PlayerCountryCode", default=""),

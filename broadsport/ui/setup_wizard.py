@@ -21,7 +21,7 @@ from broadsport.video.base import VIDEO_MODES
 
 from .widgets import button, label, run_async
 
-STEPS = ["Geral", "Rede", "Áudio", "Entrada de vídeo", "Saídas", "Resumo"]
+STEPS = ["Geral", "Rede", "Áudio", "Entrada de vídeo", "Saídas", "Multiview", "Resumo"]
 
 
 def _combo(items: list[tuple[str, object]], current=None) -> QComboBox:
@@ -257,6 +257,46 @@ class SetupWizard(QWidget):
         self.out_editors: list[OutputEditor] = []
         self.out_cfgs = [copy.deepcopy(o) for o in self.s.outputs] or [VideoOutputSettings()]
 
+        # Multiview
+        _, lay = self._page("Multiview (ecrãs secundários / HDMI)",
+                            "Mostra numa grelha o PGM, a entrada e TODOS os grafismos como ficam no ar, mesmo os que "
+                            "não estão — para conferir antes do TAKE. Nunca usa o ecrã principal.")
+        from .multiview import screen_label, secondary_screens
+
+        mv = self.s.multiview
+        self.mv_enabled = QCheckBox("Ligar o multiview")
+        self.mv_enabled.setChecked(mv.enabled)
+        lay.addWidget(self.mv_enabled)
+        self.mv_screens = QListWidget()
+        self.mv_screens.setMaximumHeight(140)
+        sec = secondary_screens()
+        for scr in sec:
+            it = QListWidgetItem(screen_label(scr))
+            it.setData(Qt.ItemDataRole.UserRole, scr.name())
+            it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            it.setCheckState(Qt.CheckState.Checked if (scr.name() in mv.screens or not mv.screens)
+                             else Qt.CheckState.Unchecked)
+            self.mv_screens.addItem(it)
+        if not sec:
+            lay.addWidget(label("Nenhum ecrã secundário ligado. Ligue um monitor/HDMI à placa gráfica e "
+                                "carregue em 'Procurar hardware outra vez'.", "Muted", wrap=True))
+        lay.addWidget(label("Ecrãs onde mostrar:", "Muted"))
+        lay.addWidget(self.mv_screens)
+        f = QFormLayout()
+        self.mv_cols = QComboBox()
+        for t, d in (("Automático", 0), ("2", 2), ("3", 3), ("4", 4), ("5", 5)):
+            self.mv_cols.addItem(t, d)
+        self.mv_cols.setCurrentIndex(max(0, self.mv_cols.findData(mv.columns)))
+        f.addRow("Colunas", self.mv_cols)
+        self.mv_input = QCheckBox("Mostrar a entrada limpa")
+        self.mv_input.setChecked(mv.show_input)
+        f.addRow(self.mv_input)
+        self.mv_video = QCheckBox("Desenhar cada grafismo por cima do vídeo (senão, fundo xadrez)")
+        self.mv_video.setChecked(mv.over_video)
+        f.addRow(self.mv_video)
+        lay.addLayout(f)
+        lay.addStretch()
+
         # Resumo
         _, lay = self._page("Resumo", "Confirme e conclua. Pode mudar tudo mais tarde em Definições ▸ Hardware.")
         self.summary = label("", wrap=True)
@@ -382,6 +422,13 @@ class SetupWizard(QWidget):
         vi.decklink_mode = self.in_dl_mode.currentData()
         vi.file_path = self.in_file.text().strip()
         s.outputs = [e.result() for e in self.out_editors]
+        mv = s.multiview
+        mv.enabled = self.mv_enabled.isChecked()
+        mv.screens = [self.mv_screens.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.mv_screens.count())
+                      if self.mv_screens.item(i).checkState() == Qt.CheckState.Checked]
+        mv.columns = self.mv_cols.currentData() or 0
+        mv.show_input = self.mv_input.isChecked()
+        mv.over_video = self.mv_video.isChecked()
         s.first_run_done = True
         return s
 
@@ -402,4 +449,5 @@ class SetupWizard(QWidget):
                 f"<b>Rede equipamentos:</b> {s.network.equipment_interface or 'automático'}<br>"
                 f"<b>Rede internet:</b> {s.network.internet_interface or 'automático'}<br>"
                 f"<b>Áudio:</b> {s.audio.device_name or 'predefinido'}<br>"
+                f"<b>Multiview:</b> {'ligado em ' + (', '.join(s.multiview.screens) or 'ecrã secundário') if s.multiview.enabled else 'desligado'}<br>"
                 f"<b>Tema:</b> {s.theme} &nbsp; <b>Língua:</b> {s.language}")

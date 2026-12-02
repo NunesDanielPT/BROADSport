@@ -1,5 +1,11 @@
 # BROADSport — novidades
 
+## 0.1.5
+
+- Multiview nos ecrãs secundários (saídas HDMI da gráfica): PGM, entrada limpa e todos os grafismos como ficam no ar, mesmo os que não estão, com moldura vermelha nos que estão no ar. Nunca usa o ecrã principal. Saídas ▸ Multiview (Ctrl+M) e passo "Multiview" na configuração
+- ATP: quando o site recusa o programa, há um plano B — abrir os dados no browser, copiar (Ctrl+A, Ctrl+C) e "Colar dados copiados"; a foto continua a ser tentada sozinha
+- Resultado: título certo antes de acabar o 1.º set
+
 ## 0.1.4
 
 - Atualização dentro da app: ao abrir (e de 6 em 6 horas) verifica se há versão nova, mostra as novidades, descarrega com barra de progresso, instala e volta a abrir o programa sozinho

@@ -322,6 +322,9 @@ class TemplateOverlay(Overlay):
         t_out = now - self._clear_t if self._clear_t is not None else None
         self.draw_at(p, w, h, theme, t_in, t_out)
 
+    def draw_preview(self, p, w, h, theme, s):
+        self.draw_at(p, w, h, theme, 999.0, None)
+
     def draw_at(self, p: QPainter, w: int, h: int, theme, t_in: float | None, t_out: float | None) -> None:
         tpl = self.template
         sx, sy = w / tpl.width, h / tpl.height

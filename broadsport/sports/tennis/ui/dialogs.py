@@ -141,6 +141,18 @@ class PlayerDialog(QDialog):
         outer.addLayout(atp_row)
         self.atp_msg = label("", "Muted", wrap=True)
         outer.addWidget(self.atp_msg)
+        # plano B quando a ATP recusa o programa: o operador abre no browser dele e copia
+        self.manual_row = QWidget()
+        mr = QHBoxLayout(self.manual_row)
+        mr.setContentsMargins(0, 0, 0, 0)
+        mr.addWidget(button("1. Abrir dados no browser", self._open_data_page))
+        mr.addWidget(label("→ Ctrl+A, Ctrl+C →", "Muted"))
+        mr.addWidget(button("2. Colar dados copiados", self._paste_data, "Primary"))
+        mr.addWidget(button("Abrir foto no browser", self._open_photo_page,
+                            tooltip="Guarde a imagem e escolha-a no campo Fotografia"))
+        mr.addStretch()
+        self.manual_row.setVisible(False)
+        outer.addWidget(self.manual_row)
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -262,8 +274,47 @@ class PlayerDialog(QDialog):
                              + ("" if data.get("photo_path") else " (A foto não veio — pode escolher uma à mão.)"))
 
     def _atp_failed(self, err: str):
+        import logging
+        logging.getLogger(__name__).warning("Importar da ATP falhou: %s", err)
         self.atp_btn.setEnabled(True)
-        self.atp_msg.setText(f"⚠ {err}\nPreencha à mão ou tente mais tarde.")
+        self.manual_row.setVisible(True)
+        self.atp_msg.setText(f"⚠ A ATP não respondeu ao programa ({err}).\nPlano B: abra os dados no seu browser, "
+                             f"selecione tudo (Ctrl+A), copie (Ctrl+C) e carregue em 'Colar dados copiados'.")
+
+    def _current_id(self) -> str | None:
+        text = self.atp_link.text().strip()
+        return atp.id_from_url(text) or (text.lower() if len(text) == 4 and text.isalnum() else None) \
+            or (self.fields["atp_id"].text().strip() or None)
+
+    def _open_data_page(self):
+        pid = self._current_id()
+        if pid:
+            QDesktopServices.openUrl(QUrl(atp.profile_url(pid)))
+
+    def _open_photo_page(self):
+        pid = self._current_id()
+        if pid:
+            QDesktopServices.openUrl(QUrl(atp.headshot_url(pid)))
+
+    def _paste_data(self):
+        from PySide6.QtWidgets import QApplication
+
+        try:
+            data = atp.parse_profile_text(QApplication.clipboard().text(), self._current_id() or "")
+        except Exception as exc:
+            self.atp_msg.setText(f"⚠ {exc}")
+            return
+        pid = data.get("atp_id")
+
+        def with_photo():
+            if pid:
+                photo = atp.download_headshot(pid)
+                if photo:
+                    data["photo_path"] = photo
+            return data
+
+        self.atp_msg.setText("Dados colados. A tentar a foto…")
+        run_async(with_photo, self._atp_done, lambda e: self._atp_done(data))
 
     def _add_skill(self, k: str, v: str):
         r = self.skills.rowCount()

@@ -74,7 +74,7 @@ class TennisPresenter:
             res.update_data(names=[f"{p.get('first_name', '')} {p.get('last_name', '')}".strip().upper() or names[i]
                                    for i, p in enumerate(self.players)],
                             countries=countries, sets=sets_payload(m), winner=m.winner,
-                            title="RESULTADO FINAL" if m.finished else f"FIM DO {len([s for s in m.sets if s.winner is not None])}.º SET",
+                            title=self._result_title(m),
                             duration=self.duration_text())
         mu = self.mgr.get("matchup")
         if mu:
@@ -82,6 +82,13 @@ class TennisPresenter:
         hm = self.mgr.get("heatmap")
         if hm:
             hm.update_data(names=names, **self.movement)
+
+    @staticmethod
+    def _result_title(m: TennisMatch) -> str:
+        done = len([s for s in m.sets if s.winner is not None])
+        if m.finished:
+            return "RESULTADO FINAL"
+        return f"FIM DO {done}.º SET" if done else "RESULTADO"
 
     def push_stats(self, m: TennisMatch, set_name: str = "Resumo do encontro", title: str | None = None) -> None:
         from .stats import PlayerStats

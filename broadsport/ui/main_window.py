@@ -30,7 +30,12 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.setCentralWidget(self.stack)
         self.workspace: QWidget | None = None
+        from .multiview import MultiviewController
+
+        self.multiview = MultiviewController(engine)
         self._build_menu()
+        if settings.first_run_done:
+            QTimer.singleShot(800, self._apply_multiview)
 
         self.status = self.statusBar()
         self.timer = QTimer(self)
@@ -69,6 +74,17 @@ class MainWindow(QMainWindow):
         a.setShortcut(QKeySequence("Escape"))
         a.triggered.connect(self.engine.overlays.clear_all)
         m.addAction(a)
+        m.addSeparator()
+        self.mv_action = QAction("Multiview nos ecrãs secundários", self)
+        self.mv_action.setCheckable(True)
+        self.mv_action.setChecked(self.settings.multiview.enabled)
+        self.mv_action.setShortcut(QKeySequence("Ctrl+M"))
+        self.mv_action.toggled.connect(self._toggle_multiview)
+        m.addAction(self.mv_action)
+        a = QAction("Abrir multiview numa janela (teste)", self)
+        a.triggered.connect(lambda: self.multiview.open_test_window(self.settings.multiview))
+        m.addAction(a)
+        m.addSeparator()
         a = QAction("Reiniciar entrada/saídas de vídeo", self)
         a.triggered.connect(lambda: self.engine.restart(self.settings))
         m.addAction(a)
@@ -134,6 +150,10 @@ class MainWindow(QMainWindow):
             self.engine.restart(s)
         except Exception as exc:
             QMessageBox.warning(self, "Vídeo", f"Não foi possível iniciar o vídeo:\n{exc}")
+        self.mv_action.blockSignals(True)
+        self.mv_action.setChecked(s.multiview.enabled)
+        self.mv_action.blockSignals(False)
+        self._apply_multiview()
         self.show_home()
 
     def show_home(self):
@@ -183,6 +203,17 @@ class MainWindow(QMainWindow):
             self.workspace = None
 
     # -- estado --------------------------------------------------------------------------
+    def _apply_multiview(self):
+        msg = self.multiview.apply(self.settings.multiview)
+        if self.settings.multiview.enabled:
+            self.status.showMessage(msg, 8000)
+        self.activateWindow()   # a interface continua no ecrã principal
+
+    def _toggle_multiview(self, on: bool):
+        self.settings.multiview.enabled = on
+        save_settings(self.settings)
+        self._apply_multiview()
+
     def _update_status(self):
         parts = [f"{k}: {v}" for k, v in self.engine.status.items()]
         parts.append(f"saída {self.engine.output_fps:.1f} fps")
@@ -238,6 +269,7 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, "Atalhos", text)
 
     def closeEvent(self, ev):
+        self.multiview.close()
         self._close_workspace()
         self.engine.stop()
         save_settings(self.settings)

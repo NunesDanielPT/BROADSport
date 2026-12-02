@@ -236,3 +236,17 @@ def test_stats():
     table = dict((r[0], (r[1], r[2])) for r in stat_table(m))
     assert table["Ases"] == ("1", "0")
     assert table["Bolas fora"] == ("1", "0")
+
+
+def test_atp_profile_from_copied_text():
+    from broadsport.sports.tennis.atp import parse_profile_text
+
+    copied = ('{"LastName":"Borges","FirstName":"Nuno","BirthCity":"Maia, Portugal","Coach":"Hugo Anao, Rui Machado",'
+              '"BirthDate":"1997-02-19T00:00:00","NatlId":"POR","HeightCm":185,"WeightKg":78,'
+              '"PlayHand":{"Id":"R","Description":"Right-Handed"},"BackHand":{"Id":"2","Description":"Two-Handed"},'
+              '"ProYear":2019,"SglRank":41,"SglHiRank":30,"SglCareerTitles":1,'
+              '"ScRelativeUrlPlayerProfile":"/en/players/nuno-borges/bt72/overview"}')
+    p = parse_profile_text("lixo antes " + copied + " lixo depois")
+    assert p["atp_id"] == "bt72" and p["first_name"] == "Nuno" and p["last_name"] == "Borges"
+    assert p["country_code"] == "POR" and p["birth_date"] == "1997-02-19" and p["height_cm"] == 185
+    assert p["plays"] == "Destro" and p["backhand"] == "Duas mãos" and p["ranking"] == 41 and p["career_high"] == 30

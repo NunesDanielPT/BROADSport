@@ -79,6 +79,17 @@ class TrackingSettings:
 
 
 @dataclass
+class MultiviewSettings:
+    enabled: bool = False
+    # nomes dos ecrãs (Qt) onde abrir o multiview; o ecrã principal nunca é usado
+    screens: list[str] = field(default_factory=list)
+    columns: int = 0                 # 0 = automático
+    show_input: bool = True          # mostrar o vídeo de entrada limpo
+    over_video: bool = True          # desenhar cada grafismo por cima do vídeo de entrada
+    fps: int = 10
+
+
+@dataclass
 class AppSettings:
     first_run_done: bool = False
     tutorial_seen: bool = False
@@ -89,6 +100,7 @@ class AppSettings:
     audio: AudioSettings = field(default_factory=AudioSettings)
     network: NetworkSettings = field(default_factory=NetworkSettings)
     tracking: TrackingSettings = field(default_factory=TrackingSettings)
+    multiview: MultiviewSettings = field(default_factory=MultiviewSettings)
     check_updates: bool = True
     last_sport: str = ""
 

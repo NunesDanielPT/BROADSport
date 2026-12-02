@@ -83,6 +83,10 @@ class Overlay:
         return round(self.progress(now, duration), 3)
 
     # -- desenho ------------------------------------------------------------------
+    def draw_preview(self, p: QPainter, w: int, h: int, theme: Theme, s: float) -> None:
+        """Desenha o overlay como fica no ar, mesmo que não esteja (usado pelo multiview)."""
+        self.draw(p, w, h, theme, s)
+
     def draw(self, p: QPainter, w: int, h: int, theme: Theme, s: float) -> None:
         """Desenhe aqui. `s` = escala (1.0 a 1080p). Coordenadas em píxeis do ecrã final."""
         raise NotImplementedError
