@@ -1,4 +1,7 @@
-"""Ecrã de trabalho de futebol/futsal: equipas, relógio, golos, cartões, faltas."""
+"""Ecrã de trabalho PARTILHADO dos desportos de equipa (equipas, relógio, golos, cartões, faltas).
+
+Cada desporto passa as suas regras (TeamSportRules) e o seu id.
+"""
 
 from __future__ import annotations
 
@@ -11,8 +14,8 @@ from broadsport.overlays.templates import flatten
 from broadsport.ui.custom_graphics import CustomGraphicsPanel
 from broadsport.ui.widgets import OverlayButton, PreviewWidget, button, label
 
-from ..clock import RULES, TeamMatch
-from ..overlays import ALL_OVERLAYS
+from .clock import TeamMatch, TeamSportRules
+from .overlays import ALL_OVERLAYS
 
 PERIOD_NAMES = {1: "1.ª PARTE", 2: "2.ª PARTE", 3: "PROLONG. 1", 4: "PROLONG. 2"}
 EVENT_TEXT = {"goal": "GOLO", "own_goal": "AUTOGOLO", "penalty_goal": "GOLO (PENÁLTI)", "yellow": "AMARELO",
@@ -20,13 +23,15 @@ EVENT_TEXT = {"goal": "GOLO", "own_goal": "AUTOGOLO", "penalty_goal": "GOLO (PEN
 
 
 class TeamWorkspace(QWidget):
-    def __init__(self, engine, sport_id: str):
+    HELP = "Espaço — arrancar/parar relógio"
+
+    def __init__(self, engine, sport_id: str, rules: TeamSportRules):
         super().__init__()
         self.engine, self.sport_id = engine, sport_id
         self.mgr = engine.overlays
         for cls in ALL_OVERLAYS:
             self.mgr.add(cls())
-        self.match = TeamMatch(RULES[sport_id])
+        self.match = TeamMatch(rules)
 
         split = QSplitter(Qt.Orientation.Horizontal)
         split.addWidget(self._teams_panel())

@@ -224,10 +224,12 @@ class MainWindow(QMainWindow):
                           f"<p><b>Feito por {AUTHOR}</b></p>")
 
     def _shortcuts(self):
-        QMessageBox.information(self, "Atalhos", (
-            "Esc — tirar todo o grafismo do ar\nCtrl+H — menu de desportos\nCtrl+, — definições\n\n"
-            "Ténis:\n  Q / P — ponto jogador A / B\n  F — falta no 1.º serviço\n  Ctrl+Z — desfazer ponto\n"
-            "  S — marcador (TAKE/CLEAR)\n\nFutebol/Futsal:\n  Espaço — arrancar/parar relógio"))
+        text = "Esc — tirar todo o grafismo do ar\nCtrl+H — menu de desportos\nCtrl+G — editor de grafismos\n" \
+               "Ctrl+, — definições"
+        sport_help = getattr(self.workspace, "HELP", "")   # cada desporto define os seus atalhos
+        if sport_help:
+            text += "\n\nNeste desporto:\n" + sport_help
+        QMessageBox.information(self, "Atalhos", text)
 
     def closeEvent(self, ev):
         self._close_workspace()

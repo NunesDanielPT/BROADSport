@@ -1,8 +1,10 @@
-from broadsport.sports.football.clock import RULES, GameClock, TeamMatch
+from broadsport.sports._shared.team.clock import GameClock, TeamMatch
+from broadsport.sports.football import RULES as FOOTBALL
+from broadsport.sports.futsal import RULES as FUTSAL
 
 
 def test_football_clock_second_half_and_stoppage():
-    c = GameClock(RULES["football"])
+    c = GameClock(FOOTBALL)
     c.set_elapsed(30 * 60)
     assert c.display() == ("30:00", "")
     assert c.minute_label() == "31'"
@@ -15,7 +17,7 @@ def test_football_clock_second_half_and_stoppage():
 
 
 def test_score_and_fouls():
-    m = TeamMatch(RULES["futsal"])
+    m = TeamMatch(FUTSAL)
     m.add_event("goal", 0, "Ricardinho")
     m.add_event("own_goal", 0)
     m.add_event("penalty_goal", 1)

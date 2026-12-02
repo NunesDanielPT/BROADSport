@@ -63,6 +63,8 @@ def discover_sports() -> list[SportModule]:
     import broadsport.sports as pkg
 
     for mod in pkgutil.iter_modules(pkg.__path__):
+        if mod.name.startswith("_"):   # _shared = motores partilhados, não é um desporto
+            continue
         try:
             importlib.import_module(f"{pkg.__name__}.{mod.name}")
         except Exception:

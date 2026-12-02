@@ -25,7 +25,7 @@ from broadsport.core.paths import data_dir
 class CourtSpec:
     name: str
     length: float           # m
-    width: float            # m (campo de pares no ténis)
+    width: float            # m
     margin_length: float    # zona atrás da linha de fundo incluída no tracking
     margin_width: float     # zona lateral incluída no tracking
     grid: tuple[int, int] = (24, 48)   # linhas x colunas do mapa de calor
@@ -33,17 +33,17 @@ class CourtSpec:
     ignore_net_x: float = 2.5
 
 
-COURTS = {
-    "tennis": CourtSpec("Ténis", 23.77, 10.97, 5.0, 3.0),
-    "padel": CourtSpec("Padel", 20.0, 10.0, 0.5, 0.5, grid=(20, 40), ignore_net_x=0.0),
-    "football": CourtSpec("Futebol", 105.0, 68.0, 2.0, 2.0, grid=(34, 52), ignore_net_x=0.0),
-    "futsal": CourtSpec("Futsal", 40.0, 20.0, 1.0, 1.0, grid=(20, 40), ignore_net_x=0.0),
-}
+# Cada desporto regista as medidas do seu campo no próprio __init__.py com register_court().
+COURTS: dict[str, CourtSpec] = {}
+
+
+def register_court(sport_id: str, spec: CourtSpec) -> None:
+    COURTS[sport_id] = spec
 
 
 @dataclass
 class Calibration:
-    sport: str = "tennis"
+    sport: str = ""
     # cantos na imagem (normalizados 0..1): perto-esq, perto-dir, longe-dir, longe-esq
     image_points: list[list[float]] = field(default_factory=list)
 

@@ -1,5 +1,6 @@
 import numpy as np
 
+import broadsport.sports.tennis  # noqa: F401  (regista o campo de ténis)
 from broadsport.tracking.court import Calibration
 from broadsport.tracking.detector import Detection
 from broadsport.tracking.tracker import NetSportTracker

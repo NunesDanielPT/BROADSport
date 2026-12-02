@@ -1,6 +1,11 @@
-"""Desportos de equipa com relógio: Futebol e Futsal (mesmo motor, regras diferentes)."""
+"""Desporto: Futebol. Usa o motor partilhado de equipa (broadsport/sports/_shared/team)."""
 
 from broadsport.core.sports import SportInfo, SportModule, register_sport
+from broadsport.sports._shared.team.clock import TeamSportRules
+from broadsport.tracking.court import CourtSpec, register_court
+
+RULES = TeamSportRules("Futebol", periods=2, period_minutes=45, extra_time_minutes=15)
+register_court("football", CourtSpec("Futebol", 105.0, 68.0, 2.0, 2.0, grid=(34, 52), ignore_net_x=0.0))
 
 
 @register_sport
@@ -9,17 +14,6 @@ class FootballModule(SportModule):
                      description="Marcador com relógio, golos, cartões e compensação")
 
     def create_workspace(self, engine):
-        from .ui.workspace import TeamWorkspace
+        from broadsport.sports._shared.team.workspace import TeamWorkspace
 
-        return TeamWorkspace(engine, "football")
-
-
-@register_sport
-class FutsalModule(SportModule):
-    info = SportInfo(id="futsal", name="Futsal", icon="🥅", color="#F28C28", order=30,
-                     description="Relógio parado, faltas acumuladas por parte")
-
-    def create_workspace(self, engine):
-        from .ui.workspace import TeamWorkspace
-
-        return TeamWorkspace(engine, "futsal")
+        return TeamWorkspace(engine, "football", RULES)

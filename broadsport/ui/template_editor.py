@@ -175,9 +175,12 @@ class TemplateEditor(QDialog):
         top = QFormLayout()
         self.f_name = QLineEdit()
         self.f_sport = QComboBox()
-        for t, d in (("Todos os desportos", "any"), ("Ténis", "tennis"), ("Padel", "padel"), ("Futebol", "football"),
-                     ("Futsal", "futsal")):
-            self.f_sport.addItem(t, d)
+        from broadsport.core.sports import all_sports
+
+        self.f_sport.addItem("Todos os desportos", "any")
+        for sp in all_sports():
+            if sp.info.ready:
+                self.f_sport.addItem(sp.info.name, sp.info.id)
         self.f_auto = QDoubleSpinBox()
         self.f_auto.setRange(0, 600)
         self.f_auto.setSuffix(" s (0 = fica no ar)")

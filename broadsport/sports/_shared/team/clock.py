@@ -1,8 +1,7 @@
-"""Relógio e marcador para desportos de equipa (futebol, futsal, ...).
+"""Motor PARTILHADO para desportos de equipa com relógio (relógio, golos, cartões, faltas).
 
-Futebol: 2 partes de 45 min, relógio corrido, tempo de compensação (+X) mostrado à parte.
-Futsal: 2 partes de 20 min, relógio parado (o operador para/arranca), faltas
-acumuladas por parte (a partir da 6.ª falta há livre direto sem barreira).
+Não tem regras de nenhum desporto: cada desporto (broadsport/sports/football,
+broadsport/sports/futsal, ...) cria o seu TeamSportRules no próprio __init__.py.
 """
 
 from __future__ import annotations
@@ -23,12 +22,6 @@ class TeamSportRules:
     extra_time_periods: int = 2
     extra_time_minutes: int = 15
 
-
-RULES = {
-    "football": TeamSportRules("Futebol"),
-    "futsal": TeamSportRules("Futsal", period_minutes=20, count_down=False, stop_clock=True, track_fouls=True,
-                             extra_time_minutes=5),
-}
 
 
 @dataclass

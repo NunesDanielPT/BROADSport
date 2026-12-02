@@ -1,4 +1,4 @@
-"""Ecrã de trabalho do ténis/padel.
+"""Ecrã de trabalho do ténis (o padel também o usa, com as regras dele).
 
 Separadores:
   Encontro       — preparar o jogo, marcar pontos, pôr grafismos no ar, tracking
@@ -108,7 +108,11 @@ class PlayerPicker(QWidget):
 
 
 class TennisWorkspace(QWidget):
-    def __init__(self, engine, sport_id: str = "tennis", default_preset: str = "atp_bo3"):
+    HELP = ("Q / P — ponto jogador A / B\nF — falta no 1.º serviço\nCtrl+Z — desfazer ponto\n"
+            "S — marcador (TAKE/CLEAR)")
+
+    def __init__(self, engine, sport_id: str = "tennis", presets: dict | None = None,
+                 default_preset: str = "atp_bo3"):
         super().__init__()
         self.engine, self.sport_id = engine, sport_id
         self.db = TennisDatabase(sport_id=sport_id)
@@ -116,7 +120,8 @@ class TennisWorkspace(QWidget):
         for cls in ALL_OVERLAYS:
             self.mgr.add(cls())
         self.pres = TennisPresenter(self.mgr)
-        self.match = TennisMatch(PRESETS[default_preset])
+        self.presets = presets or PRESETS
+        self.match = TennisMatch(self.presets[default_preset])
         self.match_uid = uuid.uuid4().hex
         self.pending_fault = False
         self.default_preset = default_preset
@@ -205,7 +210,7 @@ class TennisWorkspace(QWidget):
         g = QGroupBox("Formato e início")
         f = QFormLayout(g)
         self.preset = QComboBox()
-        for k, fmt in PRESETS.items():
+        for k, fmt in self.presets.items():
             self.preset.addItem(fmt.name, k)
         self.preset.setCurrentIndex(self.preset.findData(self.default_preset))
         f.addRow("Formato", self.preset)
@@ -561,7 +566,7 @@ class TennisWorkspace(QWidget):
         if self.match.records and not self.match.finished and QMessageBox.question(
                 self, "Novo encontro", "Há um encontro a decorrer. Começar outro?") != QMessageBox.StandardButton.Yes:
             return
-        self.match = TennisMatch(PRESETS[self.preset.currentData()], A if self.first_a.isChecked() else B,
+        self.match = TennisMatch(self.presets[self.preset.currentData()], A if self.first_a.isChecked() else B,
                                  self.near_a.isChecked())
         self.match_uid = uuid.uuid4().hex
         self.pres.started_at = None

@@ -1,4 +1,4 @@
-"""Grafismos de futebol/futsal: marcador com relógio, golo, cartão, faltas acumuladas, mensagem."""
+"""Grafismos PARTILHADOS dos desportos de equipa: marcador com relógio, golo, cartão, faltas acumuladas, mensagem."""
 
 from __future__ import annotations
 

@@ -29,8 +29,19 @@ class VolleyballModule(SportModule):
         return VolleyWorkspace(engine)
 ```
 
-Apague a linha `coming_soon("volleyball", ...)` em `broadsport/sports/cycling/__init__.py`.
-O cartão no menu aparece sozinho.
+A pasta `broadsport/sports/volleyball/` já existe com `coming_soon(...)`: substitua essa linha
+pela classe acima. O cartão no menu aparece sozinho.
+
+Medidas do campo (para o tracking), também no `__init__.py`:
+
+```python
+from broadsport.tracking.court import CourtSpec, register_court
+register_court("volleyball", CourtSpec("Voleibol", 18.0, 9.0, 3.0, 2.0, ignore_net_x=0.0))
+```
+
+Se o desporto for parecido com outro (ex.: basquetebol/andebol com relógio), reutilize o motor em
+`broadsport/sports/_shared/team/` passando as suas próprias regras — não copie código e não meta
+regras de um desporto na pasta de outro.
 
 ## 3. Regras (`scoring.py`)
 

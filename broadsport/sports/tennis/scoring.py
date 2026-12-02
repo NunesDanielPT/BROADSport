@@ -1,4 +1,6 @@
-"""Motor de pontuação de ténis (e padel).
+"""Motor de pontuação do ténis.
+
+(O padel reutiliza este motor com as suas próprias regras, definidas em broadsport/sports/padel.)
 
 Não depende de Qt nem de vídeo: só regras. Por isso é fácil de testar
 (tests/test_tennis_scoring.py) e de alterar.
@@ -12,7 +14,7 @@ sempre recalculado a partir dessa lista. Assim:
 Regras implementadas
 --------------------
 - Jogo: 0, 15, 30, 40, Iguais (deuce), Vantagem. Opção "ponto decisivo"
-  (no-ad / ponto de ouro do padel): aos 40-40 o ponto seguinte ganha o jogo.
+  (no-ad): aos 40-40 o ponto seguinte ganha o jogo.
 - Set: primeiro a 6 jogos com 2 de diferença; aos 6-6 tie-break a 7 pontos
   (2 de diferença).
 - Último set configurável:
@@ -80,8 +82,6 @@ PRESETS: dict[str, MatchFormat] = {
     "doubles_atp": MatchFormat("Pares ATP/WTA — ponto decisivo + match tie-break", advantage=False,
                                final_set="match_tiebreak", doubles=True),
     "one_set": MatchFormat("1 set (treino/exibição)", best_of=1),
-    "padel_adv": MatchFormat("Padel — vantagens", doubles=True),
-    "padel_golden": MatchFormat("Padel — ponto de ouro", advantage=False, doubles=True),
 }
 
 
