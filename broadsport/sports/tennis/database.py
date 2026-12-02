@@ -1,0 +1,239 @@
+"""Base de dados do ténis: jogadores (com skills), torneios e encontros.
+
+Ficheiro: %APPDATA%\\BROADSport\\bases-de-dados\\tennis.sqlite
+
+Para acrescentar um campo ao jogador:
+  1. acrescente a coluna em SCHEMA (para bases novas);
+  2. acrescente `self.add_column_if_missing("players", "campo", "TEXT")` em migrate() (bases antigas);
+  3. acrescente o campo em PLAYER_FIELDS para aparecer no formulário.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import date, datetime
+from typing import Any
+
+from broadsport.core.database import SportDatabase
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS players (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    first_name      TEXT NOT NULL DEFAULT '',
+    last_name       TEXT NOT NULL DEFAULT '',
+    short_name      TEXT DEFAULT '',          -- nome curto no marcador (ex.: SINNER)
+    country_code    TEXT DEFAULT '',          -- código de 3 letras (POR, ITA, ESP...)
+    birth_date      TEXT DEFAULT '',          -- AAAA-MM-DD
+    birth_place     TEXT DEFAULT '',
+    height_cm       INTEGER,
+    weight_kg       INTEGER,
+    plays           TEXT DEFAULT '',          -- Destro / Canhoto
+    backhand        TEXT DEFAULT '',          -- Uma mão / Duas mãos
+    turned_pro      INTEGER,
+    ranking         INTEGER,
+    ranking_points  INTEGER,
+    career_high     INTEGER,
+    titles          INTEGER,
+    coach           TEXT DEFAULT '',
+    photo_path      TEXT DEFAULT '',
+    atp_id          TEXT DEFAULT '',          -- id do site ATP (ex.: s0ag)
+    tour            TEXT DEFAULT 'ATP',       -- ATP / WTA / ITF / Padel / Clube
+    skills          TEXT DEFAULT '{}',        -- JSON livre: {"estilo": "Agressivo do fundo", "superficie": "Terra"}
+    notes           TEXT DEFAULT '',
+    updated_at      TEXT DEFAULT ''
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_players_atp ON players(atp_id) WHERE atp_id <> '';
+CREATE INDEX IF NOT EXISTS ix_players_name ON players(last_name, first_name);
+
+CREATE TABLE IF NOT EXISTS tournaments (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL,
+    city        TEXT DEFAULT '',
+    surface     TEXT DEFAULT '',            -- Terra batida / Piso duro / Relva / Indoor
+    category    TEXT DEFAULT '',            -- Grand Slam, ATP 1000, Challenger...
+    year        INTEGER,
+    logo_path   TEXT DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS matches (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid             TEXT UNIQUE,            -- identificador para importar sem duplicar
+    played_at       TEXT DEFAULT '',
+    tournament_id   INTEGER REFERENCES tournaments(id),
+    round           TEXT DEFAULT '',
+    court           TEXT DEFAULT '',
+    player_a_id     INTEGER REFERENCES players(id),
+    player_b_id     INTEGER REFERENCES players(id),
+    data            TEXT DEFAULT '{}',      -- formato + lista de pontos (TennisMatch.to_dict)
+    tracking        TEXT DEFAULT '{}',      -- distâncias e mapas de calor
+    score_line      TEXT DEFAULT '',
+    winner          INTEGER,
+    finished        INTEGER DEFAULT 0
+);
+"""
+
+# Campos mostrados no formulário do jogador: (coluna, rótulo, tipo)
+PLAYER_FIELDS: list[tuple[str, str, str]] = [
+    ("first_name", "Nome próprio", "text"),
+    ("last_name", "Apelido", "text"),
+    ("short_name", "Nome no marcador", "text"),
+    ("country_code", "País (3 letras)", "text"),
+    ("birth_date", "Data de nascimento (AAAA-MM-DD)", "text"),
+    ("birth_place", "Naturalidade", "text"),
+    ("height_cm", "Altura (cm)", "int"),
+    ("weight_kg", "Peso (kg)", "int"),
+    ("plays", "Mão", "text"),
+    ("backhand", "Esquerda", "text"),
+    ("turned_pro", "Profissional desde", "int"),
+    ("ranking", "Ranking", "int"),
+    ("ranking_points", "Pontos ranking", "int"),
+    ("career_high", "Melhor ranking", "int"),
+    ("titles", "Títulos", "int"),
+    ("coach", "Treinador", "text"),
+    ("tour", "Circuito", "text"),
+    ("atp_id", "ID ATP", "text"),
+    ("photo_path", "Fotografia", "file"),
+    ("notes", "Notas", "multiline"),
+]
+
+
+class TennisDatabase(SportDatabase):
+    SPORT_ID = "tennis"
+    SCHEMA = SCHEMA
+    TABLES = {
+        "players": ("atp_id",),
+        "tournaments": ("name", "year"),
+        "matches": ("uid",),
+    }
+
+    def __init__(self, path=None, sport_id: str = "tennis"):
+        # o padel reutiliza esta base mas num ficheiro próprio
+        self.SPORT_ID = sport_id
+        super().__init__(path)
+
+    def _merge_rows(self, table, keys, rows):
+        if table == "players":
+            # com ID ATP funde pelo ID; sem ID funde pelo nome completo (para não duplicar)
+            with_id = [r for r in rows if r.get("atp_id")]
+            without = [r for r in rows if not r.get("atp_id")]
+            return (super()._merge_rows(table, ("atp_id",), with_id)
+                    + super()._merge_rows(table, ("first_name", "last_name"), without))
+        return super()._merge_rows(table, keys, rows)
+
+    # -- jogadores -------------------------------------------------------------
+    def search_players(self, text: str, limit: int = 20) -> list[dict]:
+        like = f"%{text.strip()}%"
+        return self.query(
+            """SELECT * FROM players
+               WHERE first_name LIKE ? OR last_name LIKE ? OR (first_name || ' ' || last_name) LIKE ?
+                     OR short_name LIKE ?
+               ORDER BY COALESCE(ranking, 99999), last_name LIMIT ?""",
+            (like, like, like, like, limit),
+        )
+
+    def get_player(self, player_id: int) -> dict | None:
+        rows = self.query("SELECT * FROM players WHERE id = ?", (player_id,))
+        return rows[0] if rows else None
+
+    def save_player(self, data: dict[str, Any]) -> int:
+        data = dict(data)
+        data["updated_at"] = datetime.now().isoformat(timespec="seconds")
+        if isinstance(data.get("skills"), dict):
+            data["skills"] = json.dumps(data["skills"], ensure_ascii=False)
+        cols = {r["name"] for r in self.query("PRAGMA table_info(players)")}
+        data = {k: v for k, v in data.items() if k in cols}
+        pid = data.pop("id", None)
+        if not pid and data.get("atp_id"):
+            found = self.query("SELECT id FROM players WHERE atp_id = ?", (data["atp_id"],))
+            pid = found[0]["id"] if found else None
+        if pid:
+            sets = ", ".join(f"{k} = ?" for k in data)
+            self.execute(f"UPDATE players SET {sets} WHERE id = ?", [*data.values(), pid])
+            return int(pid)
+        names = ", ".join(data)
+        marks = ", ".join("?" for _ in data)
+        return int(self.execute(f"INSERT INTO players ({names}) VALUES ({marks})", list(data.values())))
+
+    def delete_player(self, player_id: int) -> None:
+        self.execute("DELETE FROM players WHERE id = ?", (player_id,))
+
+    def all_players(self) -> list[dict]:
+        return self.query("SELECT * FROM players ORDER BY COALESCE(ranking, 99999), last_name")
+
+    # -- encontros ---------------------------------------------------------------
+    def save_match(self, uid: str, match_data: dict, *, player_a_id=None, player_b_id=None,
+                   tournament_id=None, round_name="", court="", tracking=None, score_line="",
+                   winner=None, finished=False) -> int:
+        payload = (datetime.now().isoformat(timespec="seconds"), tournament_id, round_name, court,
+                   player_a_id, player_b_id, json.dumps(match_data), json.dumps(tracking or {}),
+                   score_line, winner, int(finished))
+        existing = self.query("SELECT id FROM matches WHERE uid = ?", (uid,))
+        if existing:
+            self.execute(
+                """UPDATE matches SET played_at=?, tournament_id=?, round=?, court=?, player_a_id=?, player_b_id=?,
+                   data=?, tracking=?, score_line=?, winner=?, finished=? WHERE uid=?""",
+                (*payload, uid),
+            )
+            return existing[0]["id"]
+        return self.execute(
+            """INSERT INTO matches (played_at, tournament_id, round, court, player_a_id, player_b_id, data,
+               tracking, score_line, winner, finished, uid) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (*payload, uid),
+        )
+
+    def recent_matches(self, limit: int = 50) -> list[dict]:
+        return self.query(
+            """SELECT m.*, pa.first_name || ' ' || pa.last_name AS player_a, pb.first_name || ' ' || pb.last_name AS player_b,
+                      t.name AS tournament
+               FROM matches m
+               LEFT JOIN players pa ON pa.id = m.player_a_id
+               LEFT JOIN players pb ON pb.id = m.player_b_id
+               LEFT JOIN tournaments t ON t.id = m.tournament_id
+               ORDER BY m.played_at DESC LIMIT ?""",
+            (limit,),
+        )
+
+    def head_to_head(self, a_id: int, b_id: int) -> tuple[int, int]:
+        rows = self.query(
+            """SELECT player_a_id, winner FROM matches WHERE finished = 1 AND
+               ((player_a_id = ? AND player_b_id = ?) OR (player_a_id = ? AND player_b_id = ?))""",
+            (a_id, b_id, b_id, a_id),
+        )
+        wa = sum(1 for r in rows if (r["winner"] == 0) == (r["player_a_id"] == a_id))
+        return wa, len(rows) - wa
+
+    # -- torneios ------------------------------------------------------------------
+    def tournaments(self) -> list[dict]:
+        return self.query("SELECT * FROM tournaments ORDER BY year DESC, name")
+
+    def save_tournament(self, name: str, **kw) -> int:
+        found = self.query("SELECT id FROM tournaments WHERE name = ? AND COALESCE(year,0) = COALESCE(?,0)",
+                           (name, kw.get("year")))
+        if found:
+            return found[0]["id"]
+        cols = ["name", *kw.keys()]
+        return self.execute(f"INSERT INTO tournaments ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})",
+                            [name, *kw.values()])
+
+
+def player_display_name(p: dict | None) -> str:
+    if not p:
+        return ""
+    return f"{p.get('first_name', '')} {p.get('last_name', '')}".strip()
+
+
+def player_short(p: dict | None) -> str:
+    if not p:
+        return ""
+    if p.get("short_name"):
+        return p["short_name"]
+    return (p.get("last_name") or p.get("first_name") or "").upper()
+
+
+def age_from(birth: str | None) -> int | None:
+    try:
+        d = date.fromisoformat((birth or "")[:10])
+    except ValueError:
+        return None
+    today = date.today()
+    return today.year - d.year - ((today.month, today.day) < (d.month, d.day))

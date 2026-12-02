@@ -1,0 +1,329 @@
+"""Janelas do ténis: pesquisa ATP, ficha do jogador, calibração do campo."""
+
+from __future__ import annotations
+
+import json
+
+import numpy as np
+from PySide6.QtCore import QPointF, QUrl, Qt
+from PySide6.QtGui import QDesktopServices, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QHeaderView,
+                               QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit,
+                               QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+
+from broadsport.tracking.court import Calibration
+from broadsport.ui.widgets import bgra_to_qimage, button, label, run_async
+
+from .. import atp
+from ..database import PLAYER_FIELDS, TennisDatabase
+
+
+# ---------------------------------------------------------------------------
+# Pesquisa no site da ATP
+# ---------------------------------------------------------------------------
+
+class AtpSearchDialog(QDialog):
+    """Pesquisa jogadores na ATP, importa a ficha e a foto para a base de dados local."""
+
+    def __init__(self, db: TennisDatabase, query: str = "", parent=None):
+        super().__init__(parent)
+        self.db = db
+        self.player_id: int | None = None
+        self.setWindowTitle("Procurar jogador na ATP")
+        self.resize(620, 520)
+        lay = QVBoxLayout(self)
+        row = QHBoxLayout()
+        self.q = QLineEdit(query)
+        self.q.setPlaceholderText("Nome do jogador (ex.: Sinner)")
+        self.q.returnPressed.connect(self.search)
+        row.addWidget(self.q)
+        row.addWidget(button("Pesquisar", self.search, "Primary"))
+        lay.addLayout(row)
+        self.results = QListWidget()
+        self.results.itemDoubleClicked.connect(lambda *_: self.import_selected())
+        lay.addWidget(self.results, 1)
+        self.msg = label("", "Muted", wrap=True)
+        lay.addWidget(self.msg)
+        alt = QHBoxLayout()
+        self.url = QLineEdit()
+        self.url.setPlaceholderText("…ou cole o link do perfil ATP (https://www.atptour.com/en/players/…/s0ag/overview)")
+        alt.addWidget(self.url)
+        alt.addWidget(button("Importar link", self.import_url))
+        lay.addLayout(alt)
+        btns = QHBoxLayout()
+        btns.addWidget(button("Abrir pesquisa no browser", self.open_browser))
+        btns.addStretch()
+        btns.addWidget(button("Cancelar", self.reject))
+        self.import_btn = button("Importar selecionado", self.import_selected, "Primary")
+        btns.addWidget(self.import_btn)
+        lay.addLayout(btns)
+        if query:
+            self.search()
+
+    def search(self):
+        text = self.q.text().strip()
+        if len(text) < 2:
+            return
+        self.msg.setText("A pesquisar…")
+        self.results.clear()
+        run_async(lambda: atp.search(text), self._show, self._fail)
+
+    def _show(self, hits):
+        self.results.clear()
+        for h in hits:
+            it = QListWidgetItem(f"{h.name}   ({h.atp_id})")
+            it.setData(Qt.ItemDataRole.UserRole, h.atp_id)
+            self.results.addItem(it)
+        self.msg.setText(f"{len(hits)} resultado(s). Duplo clique para importar." if hits else "Sem resultados.")
+
+    def _fail(self, err: str):
+        self.msg.setText(f"⚠ {err}\nPode abrir a pesquisa no browser, copiar o link do perfil e colá-lo em baixo, "
+                         f"ou criar o jogador à mão.")
+
+    def open_browser(self):
+        QDesktopServices.openUrl(QUrl(atp.browser_search_url(self.q.text().strip())))
+
+    def import_url(self):
+        pid = atp.id_from_url(self.url.text())
+        if not pid:
+            self.msg.setText("Link inválido. Deve conter /players/<nome>/<id>/")
+            return
+        self._import(pid)
+
+    def import_selected(self):
+        it = self.results.currentItem()
+        if it:
+            self._import(it.data(Qt.ItemDataRole.UserRole))
+
+    def _import(self, atp_id: str):
+        self.msg.setText(f"A importar {atp_id}…")
+        self.import_btn.setEnabled(False)
+
+        def work():
+            data = atp.fetch_profile(atp_id)
+            photo = atp.download_headshot(atp_id)
+            if photo:
+                data["photo_path"] = photo
+            return data
+
+        run_async(work, self._imported, self._import_failed)
+
+    def _imported(self, data):
+        self.player_id = self.db.save_player(data)
+        self.accept()
+
+    def _import_failed(self, err):
+        self.import_btn.setEnabled(True)
+        self._fail(err)
+
+
+# ---------------------------------------------------------------------------
+# Ficha do jogador
+# ---------------------------------------------------------------------------
+
+class PlayerDialog(QDialog):
+    def __init__(self, db: TennisDatabase, player: dict | None = None, parent=None):
+        super().__init__(parent)
+        self.db = db
+        self.player = dict(player or {})
+        self.player_id: int | None = self.player.get("id")
+        self.setWindowTitle("Jogador")
+        self.resize(640, 760)
+        lay = QVBoxLayout(self)
+        top = QHBoxLayout()
+        self.photo = QLabel()
+        self.photo.setFixedSize(120, 150)
+        self.photo.setStyleSheet("background:#0E1218; border:1px solid #2A3342;")
+        self.photo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        top.addWidget(self.photo)
+        top.addWidget(label("Os campos vazios não aparecem no grafismo.\nAs 'skills' são livres: estilo de jogo, "
+                            "superfície preferida, pancada mais forte…", "Muted", wrap=True), 1)
+        lay.addLayout(top)
+        form = QFormLayout()
+        self.fields: dict[str, QWidget] = {}
+        for col, text, kind in PLAYER_FIELDS:
+            val = self.player.get(col)
+            if kind == "int":
+                w = QSpinBox()
+                w.setRange(0, 1_000_000)
+                w.setSpecialValueText("—")
+                w.setValue(int(val or 0))
+            elif kind == "multiline":
+                w = QPlainTextEdit(val or "")
+                w.setFixedHeight(60)
+            elif kind == "file":
+                w = QWidget()
+                hl = QHBoxLayout(w)
+                hl.setContentsMargins(0, 0, 0, 0)
+                edit = QLineEdit(val or "")
+                hl.addWidget(edit)
+                hl.addWidget(button("…", lambda _=False, e=edit: self._pick_photo(e)))
+                w.edit = edit  # type: ignore[attr-defined]
+                edit.textChanged.connect(self._show_photo)
+            else:
+                w = QLineEdit(str(val or ""))
+            self.fields[col] = w
+            form.addRow(text, w)
+        lay.addLayout(form)
+        lay.addWidget(label("Skills", "H2"))
+        self.skills = QTableWidget(0, 2)
+        self.skills.setHorizontalHeaderLabels(["Característica", "Valor"])
+        self.skills.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        try:
+            sk = json.loads(self.player.get("skills") or "{}")
+        except ValueError:
+            sk = {}
+        for k, v in sk.items():
+            self._add_skill(k, str(v))
+        lay.addWidget(self.skills, 1)
+        sr = QHBoxLayout()
+        sr.addWidget(button("+ skill", lambda: self._add_skill("", "")))
+        sr.addWidget(button("− skill", lambda: self.skills.removeRow(self.skills.currentRow())))
+        sr.addStretch()
+        lay.addLayout(sr)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(self.save)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+        self._show_photo()
+
+    def _add_skill(self, k: str, v: str):
+        r = self.skills.rowCount()
+        self.skills.insertRow(r)
+        self.skills.setItem(r, 0, QTableWidgetItem(k))
+        self.skills.setItem(r, 1, QTableWidgetItem(v))
+
+    def _pick_photo(self, edit: QLineEdit):
+        path, _ = QFileDialog.getOpenFileName(self, "Fotografia", "", "Imagens (*.png *.jpg *.jpeg *.webp)")
+        if path:
+            edit.setText(path)
+
+    def _show_photo(self, *_):
+        w = self.fields.get("photo_path")
+        path = w.edit.text() if w is not None else ""
+        pix = QPixmap(path) if path else QPixmap()
+        if pix.isNull():
+            self.photo.setText("sem foto")
+        else:
+            self.photo.setPixmap(pix.scaled(self.photo.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                                            Qt.TransformationMode.SmoothTransformation))
+
+    def save(self):
+        data = {}
+        for col, _, kind in PLAYER_FIELDS:
+            w = self.fields[col]
+            if kind == "int":
+                data[col] = w.value() or None
+            elif kind == "multiline":
+                data[col] = w.toPlainText()
+            elif kind == "file":
+                data[col] = w.edit.text()
+            else:
+                data[col] = w.text().strip()
+        if not data["first_name"] and not data["last_name"]:
+            QMessageBox.warning(self, "Jogador", "Escreva pelo menos o nome ou o apelido.")
+            return
+        data["country_code"] = (data.get("country_code") or "").upper()[:3]
+        skills = {}
+        for r in range(self.skills.rowCount()):
+            k = (self.skills.item(r, 0).text() if self.skills.item(r, 0) else "").strip()
+            v = self.skills.item(r, 1).text() if self.skills.item(r, 1) else ""
+            if k:
+                skills[k] = v
+        data["skills"] = skills
+        if self.player_id:
+            data["id"] = self.player_id
+        self.player_id = self.db.save_player(data)
+        self.accept()
+
+
+# ---------------------------------------------------------------------------
+# Calibração do campo
+# ---------------------------------------------------------------------------
+
+class ClickImage(QLabel):
+    def __init__(self, img: np.ndarray):
+        super().__init__()
+        self.base = QPixmap.fromImage(bgra_to_qimage(img))
+        self.points: list[tuple[float, float]] = []
+        self.setMinimumSize(960, 540)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.on_change = None
+
+    def resizeEvent(self, e):
+        self.redraw()
+        super().resizeEvent(e)
+
+    def redraw(self):
+        pix = self.base.scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        p = QPainter(pix)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(QPen(Qt.GlobalColor.yellow, 3))
+        pts = [QPointF(x * pix.width(), y * pix.height()) for x, y in self.points]
+        for i, pt in enumerate(pts):
+            p.drawEllipse(pt, 7, 7)
+            p.drawText(pt + QPointF(10, -10), str(i + 1))
+            if i:
+                p.drawLine(pts[i - 1], pt)
+        if len(pts) == 4:
+            p.drawLine(pts[3], pts[0])
+        p.end()
+        self._geom = ((self.width() - pix.width()) / 2, (self.height() - pix.height()) / 2, pix.width(), pix.height())
+        self.setPixmap(pix)
+
+    def mousePressEvent(self, ev):
+        x0, y0, w, h = self._geom
+        x, y = (ev.position().x() - x0) / w, (ev.position().y() - y0) / h
+        if 0 <= x <= 1 and 0 <= y <= 1 and len(self.points) < 4:
+            self.points.append((x, y))
+            self.redraw()
+            if self.on_change:
+                self.on_change()
+
+
+class CalibrationDialog(QDialog):
+    ORDER = ["canto PERTO-ESQUERDA (linha de fundo mais perto da câmara, lado esquerdo)",
+             "canto PERTO-DIREITA", "canto LONGE-DIREITA (linha de fundo do lado de lá)", "canto LONGE-ESQUERDA"]
+
+    def __init__(self, engine, sport: str = "tennis", parent=None):
+        super().__init__(parent)
+        self.sport = sport
+        self.setWindowTitle("Calibrar campo")
+        lay = QVBoxLayout(self)
+        frame = engine.latest_input()
+        img = frame.bgra if frame is not None else engine.program_frame()
+        lay.addWidget(label("Clique nos 4 cantos EXTERIORES do campo (linhas de pares), pela ordem indicada. "
+                            "Use a câmara principal, a mesma que vai ser analisada.", wrap=True))
+        self.hint = label("", "Status")
+        lay.addWidget(self.hint)
+        self.img = ClickImage(img)
+        self.img.on_change = self._update
+        old = Calibration.load(sport)
+        if old.valid:
+            self.img.points = [tuple(p) for p in old.image_points]
+        lay.addWidget(self.img, 1)
+        row = QHBoxLayout()
+        row.addWidget(button("Recomeçar", self._reset))
+        row.addStretch()
+        row.addWidget(button("Cancelar", self.reject))
+        self.save_btn = button("Guardar calibração", self._save, "Primary")
+        row.addWidget(self.save_btn)
+        lay.addLayout(row)
+        self.resize(1280, 860)
+        self._update()
+
+    def _reset(self):
+        self.img.points = []
+        self.img.redraw()
+        self._update()
+
+    def _update(self):
+        n = len(self.img.points)
+        self.hint.setText(f"Clique no {self.ORDER[n]}" if n < 4 else "Pronto. Confirme que o contorno bate certo com o campo.")
+        self.save_btn.setEnabled(n == 4)
+
+    def _save(self):
+        cal = Calibration(self.sport, [list(p) for p in self.img.points])
+        cal.save()
+        self.calibration = cal
+        self.accept()

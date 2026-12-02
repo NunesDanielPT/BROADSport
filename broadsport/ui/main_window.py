@@ -1,0 +1,236 @@
+"""Janela principal: tutorial ▸ configuração ▸ menu de desportos ▸ ecrã do desporto."""
+
+from __future__ import annotations
+
+import logging
+
+from PySide6.QtCore import QTimer
+from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QMessageBox, QStackedWidget, QVBoxLayout, QWidget
+
+from broadsport.core.settings import AppSettings, save_settings
+from broadsport.core.sports import get_sport
+from broadsport.version import APP_NAME, AUTHOR, __version__
+from broadsport.video.engine import BroadcastEngine
+
+from .home import HomePage
+from .setup_wizard import SetupWizard
+from .tutorial import TutorialPage
+from .widgets import button, label
+
+log = logging.getLogger(__name__)
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, settings: AppSettings, engine: BroadcastEngine):
+        super().__init__()
+        self.settings, self.engine = settings, engine
+        self.setWindowTitle(f"{APP_NAME} {__version__}")
+        self.resize(1600, 950)
+        self.stack = QStackedWidget()
+        self.setCentralWidget(self.stack)
+        self.workspace: QWidget | None = None
+        self._build_menu()
+
+        self.status = self.statusBar()
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self._update_status)
+        self.timer.start(1000)
+
+        if settings.check_updates:
+            QTimer.singleShot(4000, self.check_updates)
+
+        if not settings.tutorial_seen:
+            self.show_tutorial()
+        elif not settings.first_run_done:
+            self.show_setup(first_run=True)
+        else:
+            self.show_home()
+
+    # -- menus --------------------------------------------------------------------
+    def _build_menu(self):
+        mb = self.menuBar()
+        m = mb.addMenu("&Ficheiro")
+        a = QAction("Menu de desportos", self)
+        a.setShortcut(QKeySequence("Ctrl+H"))
+        a.triggered.connect(self.show_home)
+        m.addAction(a)
+        m.addSeparator()
+        a = QAction("Sair", self)
+        a.setShortcut(QKeySequence("Ctrl+Q"))
+        a.triggered.connect(self.close)
+        m.addAction(a)
+
+        m = mb.addMenu("&Saídas")
+        a = QAction("Tirar todo o grafismo do ar", self)
+        a.setShortcut(QKeySequence("Escape"))
+        a.triggered.connect(self.engine.overlays.clear_all)
+        m.addAction(a)
+        a = QAction("Reiniciar entrada/saídas de vídeo", self)
+        a.triggered.connect(lambda: self.engine.restart(self.settings))
+        m.addAction(a)
+
+        m = mb.addMenu("&Grafismo")
+        a = QAction("Editor de grafismos (templates / PSD)...", self)
+        a.setShortcut(QKeySequence("Ctrl+G"))
+        a.triggered.connect(self._open_template_editor)
+        m.addAction(a)
+
+        m = mb.addMenu("&Definições")
+        a = QAction("Hardware e definições...", self)
+        a.setShortcut(QKeySequence("Ctrl+,"))
+        a.triggered.connect(lambda: self.show_setup(first_run=False))
+        m.addAction(a)
+
+        m = mb.addMenu("A&juda")
+        a = QAction("Tutorial", self)
+        a.triggered.connect(self.show_tutorial)
+        m.addAction(a)
+        a = QAction("Procurar atualizações", self)
+        a.triggered.connect(lambda: self.check_updates(manual=True))
+        m.addAction(a)
+        a = QAction("Atalhos de teclado", self)
+        a.triggered.connect(self._shortcuts)
+        m.addAction(a)
+        a = QAction("Sobre", self)
+        a.triggered.connect(self._about)
+        m.addAction(a)
+
+    # -- navegação --------------------------------------------------------------------
+    def _set_page(self, w: QWidget):
+        old = self.stack.currentWidget()
+        self.stack.addWidget(w)
+        self.stack.setCurrentWidget(w)
+        if old is not None:
+            self.stack.removeWidget(old)
+            old.deleteLater()
+
+    def show_tutorial(self):
+        page = TutorialPage()
+        page.finished.connect(self._tutorial_done)
+        self._set_page(page)
+
+    def _tutorial_done(self):
+        self.settings.tutorial_seen = True
+        save_settings(self.settings)
+        if not self.settings.first_run_done:
+            self.show_setup(first_run=True)
+        else:
+            self.show_home()
+
+    def show_setup(self, first_run: bool):
+        page = SetupWizard(self.settings, first_run=first_run)
+        page.finished.connect(self._setup_done)
+        page.cancelled.connect(self.show_home)
+        self._set_page(page)
+
+    def _setup_done(self, s: AppSettings):
+        self.settings = s
+        save_settings(s)
+        try:
+            self.engine.restart(s)
+        except Exception as exc:
+            QMessageBox.warning(self, "Vídeo", f"Não foi possível iniciar o vídeo:\n{exc}")
+        self.show_home()
+
+    def show_home(self):
+        self._close_workspace()
+        page = HomePage()
+        page.sport_chosen.connect(self.open_sport)
+        page.open_settings.connect(lambda: self.show_setup(first_run=False))
+        self._set_page(page)
+
+    def open_sport(self, sport_id: str):
+        sport = get_sport(sport_id)
+        if not sport:
+            return
+        self._close_workspace()
+        self.engine.overlays.overlays.clear()
+        try:
+            ws = sport.create_workspace(self.engine)
+        except Exception as exc:
+            log.exception("Workspace")
+            QMessageBox.critical(self, sport.info.name, f"Erro a abrir o desporto:\n{exc}")
+            return
+        container = QWidget()
+        container.setObjectName("Page")
+        lay = QVBoxLayout(container)
+        lay.setContentsMargins(8, 6, 8, 6)
+        bar = QHBoxLayout()
+        bar.addWidget(button("◀ Desportos", self.show_home))
+        bar.addWidget(label(f"{sport.info.icon}  {sport.info.name}", "H2"))
+        bar.addStretch()
+        bar.addWidget(button("TIRAR TUDO DO AR (Esc)", self.engine.overlays.clear_all, "Danger"))
+        lay.addLayout(bar)
+        lay.addWidget(ws, 1)
+        self.workspace = ws
+        self._set_page(container)
+        self.settings.last_sport = sport_id
+        save_settings(self.settings)
+
+    def _close_workspace(self):
+        if self.workspace is not None:
+            close = getattr(self.workspace, "shutdown", None)
+            if close:
+                try:
+                    close()
+                except Exception:
+                    log.exception("shutdown do workspace")
+            self.engine.overlays.clear_all()
+            self.workspace = None
+
+    # -- estado --------------------------------------------------------------------------
+    def _update_status(self):
+        parts = [f"{k}: {v}" for k, v in self.engine.status.items()]
+        parts.append(f"saída {self.engine.output_fps:.1f} fps")
+        self.status.showMessage("   |   ".join(parts))
+
+    def _open_template_editor(self):
+        custom = getattr(self.workspace, "custom", None)
+        if custom is not None:
+            custom.open_editor()
+            return
+        from .template_editor import TemplateEditor
+
+        TemplateEditor(self, theme_name=self.settings.theme).exec()
+
+    def check_updates(self, manual: bool = False):
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+
+        from broadsport.core import updates
+
+        from .widgets import run_async
+
+        def done(rel):
+            if rel:
+                if QMessageBox.question(self, "Atualização", f"Há uma versão nova ({rel['tag']}). Abrir a página "
+                                        f"de download?") == QMessageBox.StandardButton.Yes:
+                    QDesktopServices.openUrl(QUrl(rel["installer"] or rel["url"]))
+            elif manual:
+                QMessageBox.information(self, "Atualização", "Já tem a versão mais recente.")
+
+        def fail(err):
+            if manual:
+                QMessageBox.warning(self, "Atualização", f"Não foi possível verificar:\n{err}")
+
+        run_async(updates.check, done, fail)
+
+    def _about(self):
+        QMessageBox.about(self, f"Sobre o {APP_NAME}",
+                          f"<h2>{APP_NAME}</h2><p>Versão {__version__}</p>"
+                          f"<p>Grafismo de broadcast desportivo: overlays, estatísticas e tracking "
+                          f"com entrada/saída NDI e Blackmagic DeckLink.</p>"
+                          f"<p><b>Feito por {AUTHOR}</b></p>")
+
+    def _shortcuts(self):
+        QMessageBox.information(self, "Atalhos", (
+            "Esc — tirar todo o grafismo do ar\nCtrl+H — menu de desportos\nCtrl+, — definições\n\n"
+            "Ténis:\n  Q / P — ponto jogador A / B\n  F — falta no 1.º serviço\n  Ctrl+Z — desfazer ponto\n"
+            "  S — marcador (TAKE/CLEAR)\n\nFutebol/Futsal:\n  Espaço — arrancar/parar relógio"))
+
+    def closeEvent(self, ev):
+        self._close_workspace()
+        self.engine.stop()
+        save_settings(self.settings)
+        super().closeEvent(ev)

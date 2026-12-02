@@ -1,0 +1,31 @@
+{
+  "_comentario": "Tema do grafismo. Cores em #RRGGBB ou #AARRGGBB. Posições em percentagem do ecrã (0-100). Copie este ficheiro para criar um tema novo e escolha-o nas Definições.",
+  "name": "BROADSport Azul",
+  "font_family": "Bahnschrift",
+  "font_fallbacks": ["Segoe UI", "Arial", "DejaVu Sans"],
+  "colors": {
+    "primary": "#0B1F3A",
+    "primary_light": "#16355F",
+    "accent": "#D4FF3A",
+    "accent_text": "#0B1F3A",
+    "text": "#FFFFFF",
+    "text_muted": "#A9B8CC",
+    "panel": "#E60B1F3A",
+    "panel_alt": "#E616355F",
+    "highlight": "#FF3B3B",
+    "highlight_text": "#FFFFFF",
+    "player_a": "#2F80ED",
+    "player_b": "#F2994A",
+    "court": "#2E6B4F",
+    "court_lines": "#FFFFFF"
+  },
+  "safe_area": { "x": 5, "y": 5 },
+  "animation_ms": 350,
+  "positions": {
+    "scorebug": { "x": 5, "y": 6 },
+    "tournament_bug": { "x": 95, "y": 6 },
+    "lower_third": { "x": 8, "y": 78 },
+    "banner": { "x": 5, "y": 6 }
+  },
+  "scale": 1.0
+}

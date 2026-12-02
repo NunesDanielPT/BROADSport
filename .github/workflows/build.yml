@@ -1,0 +1,60 @@
+name: build
+
+# Em cada push: corre os testes.
+# Ao criar uma tag "v*" (ex.: v0.2.0): cria o .exe, o instalador e publica a Release automaticamente.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y libegl1 libxkbcommon0 libgl1
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+        env:
+          QT_QPA_PLATFORM: offscreen
+      - name: Pré-visualizações do grafismo
+        run: python tools/render_overlays.py overlay-previews
+        env:
+          QT_QPA_PLATFORM: offscreen
+      - uses: actions/upload-artifact@v4
+        with:
+          name: overlay-previews
+          path: overlay-previews
+
+  windows:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - name: Versão a partir da tag
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart("v")
+          (Get-Content broadsport/version.py) -replace '__version__ = ".*"', "__version__ = `"$v`"" | Set-Content broadsport/version.py
+          echo "APP_VERSION=$v" >> $env:GITHUB_ENV
+      - run: pyinstaller packaging/broadsport.spec --noconfirm
+      - name: Instalador (Inno Setup)
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DAppVersion=$env:APP_VERSION packaging\installer.iss
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/BROADSport-Setup-*.exe
+          generate_release_notes: true

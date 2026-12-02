@@ -1,0 +1,13 @@
+# Interface e grafismo
+PySide6-Essentials>=6.7
+numpy>=1.26
+opencv-python-headless>=4.9
+# Tracking (IA): no Windows usa a placa gráfica via DirectML (NVIDIA, AMD ou Intel)
+onnxruntime-directml>=1.18; sys_platform == "win32"
+onnxruntime>=1.18; sys_platform != "win32"
+# Importar PSD (grafismos personalizados)
+psd-tools>=1.9
+# Placas de som
+sounddevice>=0.4
+# Placas Blackmagic DeckLink (COM)
+comtypes>=1.4; sys_platform == "win32"

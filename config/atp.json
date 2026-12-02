@@ -1,0 +1,10 @@
+{
+  "_comentario": "Endereços usados para ir buscar dados ao site oficial da ATP. Se a ATP mudar o site, basta corrigir aqui (sem mexer no código). {query} = texto pesquisado, {id} = ID do jogador (ex.: s0ag).",
+  "search_url": "https://www.atptour.com/en/-/ajax/playersearch/PlayerUrlSearch?searchTerm={query}",
+  "profile_url": "https://www.atptour.com/en/-/www/players/hero/{id}?v=1",
+  "headshot_url": "https://www.atptour.com/-/media/alias/player-headshot/{id}",
+  "profile_page": "https://www.atptour.com/en/players/{slug}/{id}/overview",
+  "browser_search_page": "https://www.atptour.com/en/search-results/players?searchTerm={query}",
+  "timeout_seconds": 8,
+  "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+}

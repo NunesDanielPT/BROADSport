@@ -1,0 +1,203 @@
+"""Motor de emissão: liga a entrada, o grafismo e as saídas.
+
+    entrada (NDI/DeckLink/ficheiro) ──► último frame ──► tracking (opcional)
+                                             │
+    OverlayManager (grafismo com alfa) ──────┼──► saída "só grafismo" (fill+key / NDI com alfa)
+                                             └──► saída "programa" (vídeo + grafismo)
+
+A saída tem o seu próprio relógio (fps das definições): mesmo sem vídeo de
+entrada o grafismo continua a sair, para nunca deixar a régie sem key.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from typing import Callable
+
+import cv2
+import numpy as np
+
+from broadsport.core.settings import (AppSettings, OUT_DECKLINK_EXTERNAL_KEY, OUT_DECKLINK_INTERNAL_KEY,
+                                      OUT_PROGRAM, VIDEO_DECKLINK, VIDEO_FILE, VIDEO_NDI,
+                                      VIDEO_TEST, VideoOutputSettings)
+from broadsport.overlays.base import OverlayManager, composite, unpremultiply
+from broadsport.overlays.theme import load_theme
+
+from .base import VIDEO_MODES, VideoFrame, VideoInput, VideoOutput
+
+log = logging.getLogger(__name__)
+
+
+def build_input(s: AppSettings) -> VideoInput | None:
+    vi = s.video_input
+    if vi.kind == VIDEO_NDI and vi.ndi_source:
+        from .ndi import NdiInput
+        return NdiInput(vi.ndi_source)
+    if vi.kind == VIDEO_DECKLINK:
+        from .decklink import DeckLinkInput
+        return DeckLinkInput(vi.decklink_device, vi.decklink_mode)
+    if vi.kind == VIDEO_FILE and vi.file_path:
+        from .sources import FileInput
+        return FileInput(vi.file_path, vi.loop_file)
+    if vi.kind == VIDEO_TEST:
+        from .sources import TestPatternInput
+        return TestPatternInput()
+    return None
+
+
+def build_output(o: VideoOutputSettings) -> VideoOutput | None:
+    if not o.enabled:
+        return None
+    if o.kind == VIDEO_NDI:
+        from .ndi import NdiOutput
+        return NdiOutput(o.ndi_name, o.fps_num, o.fps_den)
+    if o.kind == VIDEO_DECKLINK:
+        from .decklink import DeckLinkOutput
+        keying = {OUT_DECKLINK_EXTERNAL_KEY: "external", OUT_DECKLINK_INTERNAL_KEY: "internal"}.get(o.mode)
+        return DeckLinkOutput(o.decklink_device, o.decklink_mode, keying)
+    return None
+
+
+class BroadcastEngine:
+    def __init__(self, settings: AppSettings):
+        self.settings = settings
+        first = settings.outputs[0] if settings.outputs else VideoOutputSettings()
+        if first.kind == VIDEO_DECKLINK and first.decklink_mode in VIDEO_MODES:
+            m = VIDEO_MODES[first.decklink_mode]
+            self.width, self.height, self.fps_num, self.fps_den = m.width, m.height, m.fps_num, m.fps_den
+        else:
+            self.width, self.height, self.fps_num, self.fps_den = first.width, first.height, first.fps_num, first.fps_den
+        self.overlays = OverlayManager(load_theme(settings.theme), self.width, self.height)
+        self.input: VideoInput | None = None
+        self.outputs: list[tuple[VideoOutputSettings, VideoOutput]] = []
+        self.status: dict[str, str] = {}
+        self.output_fps = 0.0
+        self._thread: threading.Thread | None = None
+        self._stop = threading.Event()
+        self.frame_listeners: list[Callable[[VideoFrame], None]] = []
+        self._straight_cache: tuple[int, np.ndarray] | None = None
+
+    # -- arranque / paragem ---------------------------------------------------
+    def start(self) -> None:
+        self.stop()
+        self._stop.clear()
+        self.status.clear()
+        try:
+            self.input = build_input(self.settings)
+            if self.input:
+                self.input.on_frame = self._fan_out
+                self.input.start()
+                self.status["entrada"] = f"{self.input.name}: a ligar..."
+        except Exception as exc:
+            log.exception("Entrada")
+            self.status["entrada"] = f"erro: {exc}"
+            self.input = None
+        self.outputs = []
+        for o in self.settings.outputs:
+            try:
+                out = build_output(o)
+                if out:
+                    out.open()
+                    self.outputs.append((o, out))
+                    self.status[f"saída {o.kind}"] = "ok"
+            except Exception as exc:
+                log.exception("Saída")
+                self.status[f"saída {o.kind}"] = f"erro: {exc}"
+        self._thread = threading.Thread(target=self._output_loop, name="output", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._thread:
+            self._thread.join(timeout=2)
+            self._thread = None
+        if self.input:
+            self.input.stop()
+            self.input = None
+        for _, out in self.outputs:
+            try:
+                out.close()
+            except Exception:
+                log.exception("Fechar saída")
+        self.outputs = []
+
+    def restart(self, settings: AppSettings | None = None) -> None:
+        if settings:
+            self.settings = settings
+            self.overlays.theme = load_theme(settings.theme)
+        self.start()
+
+    # -- frames ---------------------------------------------------------------
+    def _fan_out(self, frame: VideoFrame) -> None:
+        for fn in list(self.frame_listeners):
+            try:
+                fn(frame)
+            except Exception:
+                log.exception("Listener de frame")
+
+    def latest_input(self) -> VideoFrame | None:
+        return self.input.latest() if self.input else None
+
+    def _straight(self, pm: np.ndarray) -> np.ndarray:
+        key = id(pm)
+        if self._straight_cache and self._straight_cache[0] == key:
+            return self._straight_cache[1]
+        st = unpremultiply(pm)
+        self._straight_cache = (key, st)
+        return st
+
+    def _output_loop(self) -> None:
+        period = self.fps_den / self.fps_num
+        nxt = time.monotonic()
+        count, t0 = 0, time.monotonic()
+        while not self._stop.is_set():
+            try:
+                fill, bbox = self.overlays.render()
+                program = None
+                for cfg, out in self.outputs:
+                    if cfg.mode == OUT_PROGRAM:
+                        if program is None:
+                            program = self.program_frame(fill, bbox)
+                        out.send(program, premultiplied=True)
+                    else:  # alpha / external_key / internal_key
+                        frame = self._straight(fill) if out.wants_straight_alpha else fill
+                        out.send(frame, premultiplied=not out.wants_straight_alpha)
+                if self.input:
+                    self.status["entrada"] = (f"{self.input.name}: erro {self.input.error}" if self.input.error
+                                              else f"{self.input.name}: {self.input.frames_received} frames")
+            except Exception as exc:
+                log.exception("Ciclo de saída")
+                self.status["saída"] = f"erro: {exc}"
+            count += 1
+            if count >= 25:
+                now = time.monotonic()
+                self.output_fps = count / (now - t0)
+                count, t0 = 0, now
+            nxt += period
+            delay = nxt - time.monotonic()
+            if delay < -0.5:  # atrasou muito (PC ocupado): recomeçar o relógio
+                nxt = time.monotonic()
+            time.sleep(max(0.0, delay))
+
+    def program_frame(self, fill: np.ndarray | None = None, bbox=None) -> np.ndarray:
+        if fill is None:
+            fill, bbox = self.overlays.render()
+        src = self.latest_input()
+        if src is None:
+            bg = np.zeros((self.height, self.width, 4), np.uint8)
+            bg[..., 3] = 255
+        else:
+            bg = src.bgra
+            if bg.shape[:2] != (self.height, self.width):
+                bg = cv2.resize(bg, (self.width, self.height), interpolation=cv2.INTER_LINEAR)
+        return composite(bg, fill, bbox)
+
+    def preview(self, max_width: int = 960) -> np.ndarray:
+        """Imagem pequena (BGRA) para o monitor de pré-visualização na interface."""
+        img = self.program_frame()
+        h, w = img.shape[:2]
+        if w > max_width:
+            img = cv2.resize(img, (max_width, int(h * max_width / w)), interpolation=cv2.INTER_AREA)
+        return img
