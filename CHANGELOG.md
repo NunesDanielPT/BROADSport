@@ -1,5 +1,10 @@
 # BROADSport — novidades
 
+## 0.1.20
+
+- **Tutorial de início novo**: boas-vindas e para que serve o programa (open source, criado por Daniel Nunes), os desportos por alto, primeiros passos, **definições em detalhe** e **cuidados a ter** (formatos, fill + key, rede/NDI, computador, dados e direitos)
+- Cada desporto com o seu tutorial: Ténis, Padel, Futebol, Futsal e Em breve; as categorias abrem com um clique
+
 ## 0.1.19
 
 - **Futebol refeito de raiz** (Leis do Jogo IFAB, como na UEFA e na Liga Portugal), com Preparação e Live como o ténis

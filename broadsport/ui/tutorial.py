@@ -56,10 +56,19 @@ class HelpBrowser(QWidget):
             top.setFlags(top.flags() & ~Qt.ItemFlag.ItemIsSelectable)
             self.tree.addTopLevelItem(top)
             first = self._add(top, items, first, start)
-            top.setExpanded(True)
+            top.setExpanded(cat == "Início")          # cada desporto abre-se com um clique
         self.tree.currentItemChanged.connect(self._show)
+        self.tree.itemClicked.connect(lambda it, _c: it.setExpanded(not it.isExpanded())
+                                      if it.childCount() else None)
         if first is not None:
+            self._reveal(first)
             self.tree.setCurrentItem(first)
+
+    def _reveal(self, item):
+        p = item.parent()
+        while p is not None:
+            p.setExpanded(True)
+            p = p.parent()
 
     def _add(self, parent, items, first, start):
         for title, target in items:
@@ -68,7 +77,6 @@ class HelpBrowser(QWidget):
             if isinstance(target, list):
                 it.setFlags(it.flags() & ~Qt.ItemFlag.ItemIsSelectable)
                 first = self._add(it, target, first, start)
-                it.setExpanded(True)
             else:
                 it.setData(0, Qt.ItemDataRole.UserRole, target)
                 if first is None or target == start:
@@ -84,6 +92,7 @@ class HelpBrowser(QWidget):
     def open_topic(self, name: str) -> None:
         it = self._find(self.tree.invisibleRootItem(), name)
         if it is not None:
+            self._reveal(it)
             self.tree.setCurrentItem(it)
 
     def _find(self, parent, name):

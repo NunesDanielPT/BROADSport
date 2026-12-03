@@ -20,7 +20,10 @@ def help_dir() -> Path:
 TOPICS: list[tuple[str, list]] = [
     ("Início", [
         ("Bem-vindo", "01-bem-vindo.md"),
-        ("Definições e hardware", "02-definicoes.md"),
+        ("Os desportos", "02-desportos.md"),
+        ("Primeiros passos", "03-primeiros-passos.md"),
+        ("Definições em detalhe", "04-definicoes.md"),
+        ("Cuidados a ter", "05-cuidados.md"),
     ]),
     ("Ténis", [
         ("Visão geral: Preparação e Live", "10-tenis-visao.md"),
@@ -38,14 +41,20 @@ TOPICS: list[tuple[str, list]] = [
         ("Correções e LOGS", "20-tenis-correcoes.md"),
         ("Se o programa for abaixo", "21-tenis-recuperacao.md"),
     ]),
+    ("Padel", [
+        ("O padel no BROADSport", "30-padel.md"),
+    ]),
     ("Futebol", [
         ("Equipas e preparação do jogo", "40-futebol-preparar.md"),
         ("Operação no Live", "41-futebol-live.md"),
         ("Grafismos (Detalhado e Simples)", "42-futebol-grafismos.md"),
         ("Relógio externo", "43-futebol-relogio.md"),
     ]),
-    ("Outros desportos", [
-        ("Padel, futsal…", "30-outros.md"),
+    ("Futsal", [
+        ("O futsal no BROADSport", "50-futsal.md"),
+    ]),
+    ("Em breve", [
+        ("Outros desportos", "90-em-breve.md"),
     ]),
 ]
 

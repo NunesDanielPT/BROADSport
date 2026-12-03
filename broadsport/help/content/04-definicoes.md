@@ -1,0 +1,56 @@
+# Definições em detalhe
+
+**Definições ▸ Definições…** (`Ctrl+,`) ou **⚙ Definições** no menu inicial. A janela abre por cima do
+que estiver aberto (o jogo continua no ar) e **só muda alguma coisa ao carregar em Guardar**.
+**Procurar hardware outra vez** volta a ver placas DeckLink, fontes NDI e placas de som.
+
+## Geral
+- **Língua** da interface.
+- **Tema do grafismo**: cores, letra e posições dos grafismos de origem (pasta `themes`; pode criar o seu
+  copiando o `default.json`).
+
+## Rede
+- **Placa dos equipamentos**: a que está na rede do NDI, PTZ, mesas.
+- **Placa da internet**: para importar jogadores da ATP e procurar atualizações.
+- Podem estar em sub-redes diferentes. No NDI, escolha também a placa no *NDI Access Manager*.
+
+## Áudio
+- Placa de som usada para **ouvir o tom de teste** no PC (o áudio das saídas vai no próprio sinal NDI /
+  SDI).
+
+## Entrada de vídeo
+- **NDI** (escolha a fonte), **DeckLink** (placa e formato), **ficheiro de vídeo** (para ensaiar sem
+  hardware) ou **padrão de teste**.
+- A entrada serve **só** para o preview do operador e para o tracking.
+
+![Entrada](img/definicoes-entrada.png)
+
+## Saídas — sempre e só o grafismo
+- **NDI — Grafismo com ALFA**: um sinal com transparência (vMix, OBS, TriCaster leem o alfa).
+  Também há *Só FILL* / *Só KEY* em dois sinais NDI.
+- **DeckLink com keyer** (Duo 2, Quad 2, 4K Extreme, 8K Pro…): **FILL + KEY pelo keyer da placa** —
+  o FILL sai numa SDI e o KEY na SDI do lado.
+- **Placas sem keyer e UltraStudio (USB/Thunderbolt)**: duas saídas, **Só FILL** e **Só KEY**
+  (botão *+ Par FILL + KEY*). Na mesa: key **linear**, **pré-multiplicado** ligado.
+- **Formato** (resolução e imagens/s): tem de ser **igual ao da régie** (ex.: 1080i50).
+- Pode ter várias saídas ao mesmo tempo (ex.: NDI para a régie e DeckLink para um mixer de recurso).
+
+![Saídas](img/definicoes-saidas.png)
+
+## Multiview
+- Grelha nos **ecrãs secundários** (HDMI) — **nunca** no ecrã principal, onde está a interface.
+- Mostra o **PREVIEW** (entrada + grafismo, só para ver), a **entrada** limpa e cada grafismo como fica
+  no ar (moldura vermelha = no ar). Só aparecem grafismos ligados a botões do desporto aberto.
+- **Saídas ▸ Escolher o que aparece no multiview…**: quadros e ordem; cada jogo pode ter a sua escolha.
+
+## Desempenho
+- **Prioridade do programa**: *Alta* em emissão.
+- **Placa gráfica do programa**: *Alto desempenho* (placa dedicada, ex.: NVIDIA). Vale no próximo arranque.
+- **Tracking**: usar a placa gráfica, qual placa, quantas imagens analisar; **Testar o detetor** diz se
+  corre na GPU ou no CPU e quantas análises/s faz.
+
+![Desempenho](img/definicoes-desempenho.png)
+
+## Atalhos, Atualizações, Novidades, Sobre
+- **Atualizações**: versão instalada, *Procurar agora*, procurar ao abrir (também de 6 em 6 horas).
+- **Sobre**: criador, GitHub, pasta de dados e registos.
