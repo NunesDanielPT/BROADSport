@@ -1,5 +1,9 @@
 # BROADSport — novidades
 
+## 0.1.22
+
+- **Futebol ▸ Live ▸ Produção** agora é do futebol: árbitro e comentadores vêm do jogo preparado, a identificação traz a competição, jornada e estádio, e o que se muda fica gravado nesse jogo (acabou o "Árbitro de cadeira" e os textos do ténis)
+
 ## 0.1.21
 
 - **Futebol: importar equipas automaticamente** da **API-Football** (plano grátis, 100 pedidos por dia): Equipas ▸ **Importar equipa…** procura pelo nome e traz logótipo, estádio, treinador com foto e o plantel completo (número, nome, posição, nacionalidade, nascimento, altura, peso, foto)

@@ -36,3 +36,9 @@ depois morte súbita).
 ## Fim
 **Terminar jogo e voltar à preparação**. O jogo fica na lista com **relatório PDF** (resultado,
 marcadores, onzes, estatísticas e todos os lances).
+
+## Produção (árbitro, comentadores, identificação, drone)
+No futebol este painel vem **do jogo** que está no LIVE: o árbitro e os comentadores escritos na preparação e,
+na 2.ª linha da identificação, a competição, a jornada e o estádio. O que mudar aqui fica gravado nesse jogo
+(o próximo jogo traz os seus). Só o nome do veículo (OBVAN) é comum a todos. Para a equipa de arbitragem
+completa (assistentes, 4.º árbitro, VAR) use o botão **Equipa de arbitragem**.

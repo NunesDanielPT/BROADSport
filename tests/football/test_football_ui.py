@@ -130,3 +130,27 @@ def test_teams_tab_api_buttons(env):
     ws.db.save_team({"id": t["id"], "api_id": 211})
     tab.refresh(t["id"])
     assert tab.update_btn.isEnabled()
+
+
+def test_production_panel_comes_from_match(env):
+    from broadsport.core.settings import load_settings
+
+    ws = _ws(load_settings())
+    ws.prep.teams._examples()
+    ws.prep._new()
+    uid = ws.prep.uid if hasattr(ws.prep, "uid") else None
+    plans = ws.db.plans()
+    uid = uid or plans[-1]["uid"]
+    row = ws.db.get_match(uid)
+    setup = dict(row["setup"] or {}, referee="Árbitro Teste", commentator1="Com Um", competition="Liga X",
+                 round="J1")
+    ws.db.update_plan(uid, setup, row.get("home_id"), row.get("away_id"))
+    live = ws.live
+    assert live.load(uid)
+    pp = live.production
+    assert pp.referee.text() == "Árbitro Teste" and pp.c1.text() == "Com Um"
+    assert pp.line2.text().startswith("Liga X · J1")
+    assert live.mgr.get("referee").data["role"] == "Árbitro"     # nada de "árbitro de cadeira"
+    pp.c2.setText("Com Dois")
+    pp._changed()
+    assert ws.db.get_match(uid)["setup"]["commentator2"] == "Com Dois"

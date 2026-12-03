@@ -24,10 +24,10 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
 from broadsport.overlays.production import ALL_PRODUCTION_OVERLAYS
 from broadsport.overlays.templates.override import ButtonOverride, apply_overrides
 from broadsport.ui.custom_graphics import CustomGraphicsPanel
-from broadsport.ui.production_panel import ProductionPanel
 from broadsport.ui.widgets import OverlayButton, PreviewWidget, button, label
 
 from ..data.database import FootballDatabase
+from .production_box import FootballProductionPanel
 from ..engine.external import ExternalClockListener
 from ..engine.match import AWAY, HOME, KINDS, FootballMatch, pdesc
 from ..engine.rules import PRESETS
@@ -323,7 +323,7 @@ class FootballLiveView(QWidget):
         gl.addWidget(mb)
         lay.addWidget(g)
 
-        self.production = ProductionPanel(self.engine)
+        self.production = FootballProductionPanel(self.engine, self._save_setup)
         self.ov_buttons += self.production.buttons
         lay.addWidget(self.production)
         self.custom = CustomGraphicsPanel(self.engine, self.sport_id, lambda: self._ctx({}))
@@ -360,13 +360,7 @@ class FootballLiveView(QWidget):
         self.pres.competition_logo = self.db.competition_logo(s.get("competition", ""))
         self.ops = list(data.get("ops") or [])
         self._prev_on = set()
-        pr = self.engine.settings.production
-        if s.get("referee"):
-            pr.referee, pr.referee_role = s["referee"], "Árbitro"
-        c = [s.get("commentator1", ""), s.get("commentator2", "")]
-        if any(c):
-            pr.commentator1, pr.commentator2 = c
-        self.production.sync_from_settings()
+        self.production.load(s)
         if s.get("multiview"):
             self.engine.settings.multiview.items = list(s["multiview"])
         self._start_external(s)
@@ -566,6 +560,15 @@ class FootballLiveView(QWidget):
                 self.pres.push_all(self.match)
         if time.time() - self._last_save > 5:
             self._save()
+
+    def _save_setup(self, setup: dict):
+        """O painel Produção mudou o árbitro/comentadores/identificação: gravar no jogo."""
+        if not self.uid:
+            return
+        row = self.db.get_match(self.uid) or {}
+        self.db.update_plan(self.uid, setup, row.get("home_id"), row.get("away_id"))
+        self.pres.setup = setup
+        self.pres.push_all(self.match)
 
     def _save(self, finished: bool | None = None):
         if not self.uid:

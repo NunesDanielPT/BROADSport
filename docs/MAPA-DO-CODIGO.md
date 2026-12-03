@@ -148,6 +148,7 @@ Motor do futebol: regras (rules.py), relógio (clock.py, external.py) e o jogo (
 | `match_setup.py` | Preparação de UM jogo de futebol: equipas, onzes e esquemas, competição, árbitros, comentadores, |
 | `prep_view.py` | Futebol — modo PREPARAÇÃO: lista de jogos + separadores Jogo · Equipas · Grafismos · Testes. |
 | `api_import.py` | Janela "Importar equipa…" e "Atualizar plantel" (numa thread, com relatório no fim). |
+| `production_box.py` | Live ▸ Produção do futebol (árbitro, comentadores, identificação, drone) — dados do jogo, gravados no setup. |
 | `teams_tab.py` | Preparação ▸ Equipas: criar equipas (logótipo, cores, treinador) e os jogadores de cada uma. |
 | `workspace.py` | Ecrã do futebol: PREPARAÇÃO (prep_view.py) e LIVE (live_view.py), como no ténis. |
 
