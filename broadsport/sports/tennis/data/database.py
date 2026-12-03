@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS players (
     last_name       TEXT NOT NULL DEFAULT '',
     short_name      TEXT DEFAULT '',          -- nome curto no marcador (ex.: SINNER)
     country_code    TEXT DEFAULT '',          -- código de 3 letras (POR, ITA, ESP...)
+    nationality     TEXT DEFAULT '',          -- nome do país como vem da ATP (Portugal, Spain...)
     birth_date      TEXT DEFAULT '',          -- AAAA-MM-DD
     birth_place     TEXT DEFAULT '',
     height_cm       INTEGER,
@@ -78,6 +79,7 @@ PLAYER_FIELDS: list[tuple[str, str, str]] = [
     ("last_name", "Apelido", "text"),
     ("short_name", "Nome no marcador", "text"),
     ("country_code", "País (3 letras)", "text"),
+    ("nationality", "País (nome)", "text"),
     ("birth_date", "Data de nascimento (AAAA-MM-DD)", "text"),
     ("birth_place", "Naturalidade", "text"),
     ("height_cm", "Altura (cm)", "int"),
@@ -110,6 +112,10 @@ class TennisDatabase(SportDatabase):
         # o padel reutiliza esta base mas num ficheiro próprio
         self.SPORT_ID = sport_id
         super().__init__(path)
+
+    def migrate(self) -> None:
+        # colunas acrescentadas em versões novas (bases criadas antes ficam atualizadas)
+        self.add_column_if_missing("players", "nationality", "TEXT DEFAULT ''")
 
     def _merge_rows(self, table, keys, rows):
         if table == "players":

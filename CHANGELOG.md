@@ -1,5 +1,13 @@
 # BROADSport — novidades
 
+## 0.1.7
+
+- Importar títulos do vMix (.gtzip): camadas, textos, imagens, formas, gradientes e as animações de entrada e saída (Fade, Fly, Reveal, Expand, Zoom, ZoomFade, Rotate…)
+- Camadas com nomes como NOME, PAÍS, IDADE, NASCIDO EM, ALTURA, PESO, RANKING, PROF. DESDE, TREINADOR ligam-se sozinhas aos dados do jogador; escolha do Jogador A/B no painel
+- Nome do país em português, ano de nascimento e bandeira disponíveis nos grafismos
+- Editor: novos efeitos (voar de fora do ecrã, revelar do centro, zoom com fade, rodar), efeitos combinados, alinhamento vertical, texto por defeito, contornos, elipses, rotação
+- Código reorganizado: ténis em engine/data/graphics/ui, templates num pacote próprio, uma janela por ficheiro; novo docs/MAPA-DO-CODIGO.md
+
 ## 0.1.6
 
 - ATP: importação com browser interno (o mesmo motor do Chrome). Abre a página da ATP como um browser normal e traz ranking atual, melhor ranking, idade, altura (cm), peso (kg), profissional desde, país com BANDEIRA, treinador, mão, esquerda, títulos e FOTOGRAFIA

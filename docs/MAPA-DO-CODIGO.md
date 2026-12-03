@@ -1,0 +1,240 @@
+# Mapa do código
+
+Gerado por `python tools/mapa_do_codigo.py` a partir do comentário no topo de cada ficheiro.
+Para saber onde mexer numa coisa concreta, veja também a tabela "Onde mudar o quê" em [ARQUITETURA.md](ARQUITETURA.md).
+
+## `broadsport/`
+
+BROADSport — grafismo de broadcast desportivo (overlays, estatísticas e tracking).
+
+| Ficheiro | Para que serve |
+|---|---|
+| `__main__.py` | Ponto de entrada: `python -m broadsport`. |
+| `app.py` | Arranque da aplicação. |
+| `version.py` | Nome, versão e autor. Para publicar uma versão nova, suba __version__ (ver README). |
+
+## `broadsport/core/`
+
+Núcleo comum a todo o programa: definições, pastas, base de dados genérica, registo de desportos, atualizações.
+
+| Ficheiro | Para que serve |
+|---|---|
+| `database.py` | Base de dados por desporto (SQLite) com exportar/importar. |
+| `i18n.py` | Traduções simples. Os textos estão em broadsport/locales/<lingua>.json. |
+| `paths.py` | Onde o BROADSport guarda as coisas. |
+| `settings.py` | Definições globais do BROADSport (guardadas em settings.json na pasta de dados). |
+| `sports.py` | Registo de desportos. |
+| `updates.py` | Atualizações a partir das Releases do GitHub. |
+
+## `broadsport/overlays/`
+
+Grafismo: sistema de overlays (base.py), desenho (draw.py), temas (theme.py) e templates personalizados (templates/).
+
+| Ficheiro | Para que serve |
+|---|---|
+| `base.py` | Sistema de overlays: Overlay (um grafismo) e OverlayManager (TAKE/CLEAR, animação, imagem com alfa). |
+| `draw.py` | Funções de desenho reutilizáveis pelos overlays de todos os desportos. |
+| `theme.py` | Temas do grafismo (cores, letra, posições) lidos de themes/*.json. |
+
+## `broadsport/overlays/templates/`
+
+Grafismos personalizados por template (no estilo do GT Title do vMix).
+
+| Ficheiro | Para que serve |
+|---|---|
+| `animation.py` | Animações das camadas: curvas (ease), progresso no tempo e efeitos. |
+| `fields.py` | Campos {…} dos templates: ligar texto e imagens aos dados do jogo. |
+| `model.py` | Modelo de um template: Template (o grafismo) e Layer (cada camada). |
+| `render.py` | Desenhar um template no ar: TemplateOverlay (linha de tempo do TAKE/CLEAR) e draw_layer (cada camada). |
+
+## `broadsport/overlays/templates/importers/`
+
+Importar grafismos feitos noutros programas: PSD (Photoshop) e GTZIP (vMix GT Designer).
+
+| Ficheiro | Para que serve |
+|---|---|
+| `bindings.py` | Ligação automática pelo NOME da camada (PSD ou GTZIP) aos dados do jogo. |
+| `gtzip.py` | Importar títulos do vMix GT Designer (.gtzip) como templates do BROADSport. |
+| `psd.py` | Importar um PSD do Photoshop como template: cada layer visível vira uma camada. |
+
+## `broadsport/sports/`
+
+Desportos: uma pasta por desporto. Pastas começadas por "_" têm código partilhado (não aparecem no menu).
+
+| Ficheiro | Para que serve |
+|---|---|
+
+## `broadsport/sports/_shared/`
+
+Motores partilhados entre desportos (sem regras de nenhum desporto em particular).
+
+| Ficheiro | Para que serve |
+|---|---|
+
+## `broadsport/sports/_shared/team/`
+
+Desportos de equipa com relógio: relógio/marcador (clock.py), grafismos (overlays.py) e ecrã (workspace.py).
+
+| Ficheiro | Para que serve |
+|---|---|
+| `clock.py` | Motor PARTILHADO para desportos de equipa com relógio (relógio, golos, cartões, faltas). |
+| `overlays.py` | Grafismos PARTILHADOS dos desportos de equipa: marcador com relógio, golo, cartão, faltas acumuladas, mensagem. |
+| `workspace.py` | Ecrã de trabalho PARTILHADO dos desportos de equipa (equipas, relógio, golos, cartões, faltas). |
+
+## `broadsport/sports/basketball/`
+
+Desporto: Basquetebol — ainda por fazer (aparece no menu como "Em breve").
+
+| Ficheiro | Para que serve |
+|---|---|
+
+## `broadsport/sports/cycling/`
+
+Desporto: Ciclismo — ainda por fazer (aparece no menu como "Em breve").
+
+| Ficheiro | Para que serve |
+|---|---|
+
+## `broadsport/sports/football/`
+
+Desporto: Futebol. Usa o motor partilhado de equipa (broadsport/sports/_shared/team).
+
+| Ficheiro | Para que serve |
+|---|---|
+
+## `broadsport/sports/futsal/`
+
+Desporto: Futsal (relógio parado, faltas acumuladas). Usa o motor partilhado de equipa.
+
+| Ficheiro | Para que serve |
+|---|---|
+
+## `broadsport/sports/handball/`
+
+Desporto: Andebol — ainda por fazer (aparece no menu como "Em breve").
+
+| Ficheiro | Para que serve |
+|---|---|
+
+## `broadsport/sports/padel/`
+
+Desporto: Padel (regras, campo e registo; reutiliza o motor do ténis).
+
+| Ficheiro | Para que serve |
+|---|---|
+
+## `broadsport/sports/rink_hockey/`
+
+Desporto: Hóquei em patins — ainda por fazer (aparece no menu como "Em breve").
+
+| Ficheiro | Para que serve |
+|---|---|
+
+## `broadsport/sports/tennis/`
+
+Desporto: Ténis (registo no menu e medidas do campo). Código em engine/, data/, graphics/ e ui/.
+
+| Ficheiro | Para que serve |
+|---|---|
+
+## `broadsport/sports/tennis/data/`
+
+Dados do ténis: base de dados local (database.py) e site da ATP (atp.py).
+
+| Ficheiro | Para que serve |
+|---|---|
+| `atp.py` | Pesquisa de jogadores no site oficial da ATP. |
+| `countries.py` | Nomes dos países em português a partir do código de 3 letras usado pela ATP/COI. |
+| `database.py` | Base de dados do ténis: jogadores (com skills), torneios e encontros. |
+
+## `broadsport/sports/tennis/engine/`
+
+Regras do ténis: pontuação (scoring.py) e estatísticas (stats.py). Sem interface nem vídeo.
+
+| Ficheiro | Para que serve |
+|---|---|
+| `scoring.py` | Motor de pontuação do ténis: pontos, jogos, sets, tie-breaks, serviço e mudanças de campo. |
+| `stats.py` | Estatísticas de ténis calculadas a partir dos pontos do encontro. |
+
+## `broadsport/sports/tennis/graphics/`
+
+Grafismos do ténis (overlays.py) e a ponte entre o jogo e os grafismos (presenter.py).
+
+| Ficheiro | Para que serve |
+|---|---|
+| `overlays.py` | Grafismos do ténis: marcador, apresentações, estatísticas, mapa de calor, resultado, mensagens. |
+| `presenter.py` | Ponte entre o jogo e os grafismos: transforma o estado do encontro nos dados de cada overlay. |
+
+## `broadsport/sports/tennis/ui/`
+
+Interface do ténis: ecrã de trabalho, base de dados, fichas, ATP e calibração (um ficheiro por janela).
+
+| Ficheiro | Para que serve |
+|---|---|
+| `atp_browser.py` | Importar jogadores da ATP com um browser verdadeiro dentro do programa. |
+| `atp_search_dialog.py` | Pesquisa de jogadores na ATP sem browser interno (plano B quando o QtWebEngine não existe). |
+| `calibration_dialog.py` | Calibrar o campo: clicar nos 4 cantos na imagem da câmara (para o tracking). |
+| `database_tab.py` | Separador "Base de dados" do ténis/padel: jogadores, encontros, exportar e importar. |
+| `dialogs.py` | Compatibilidade: as janelas do ténis estão cada uma no seu ficheiro. |
+| `player_dialog.py` | Ficha do jogador: todos os campos, skills, foto e importação a partir da ATP. |
+| `player_picker.py` | Escolher um jogador: campo de nome com sugestões da base de dados, importação da ATP e ficha. |
+| `workspace.py` | Ecrã de trabalho do ténis (o padel também o usa, com as regras dele). |
+
+## `broadsport/sports/volleyball/`
+
+Desporto: Voleibol — ainda por fazer (aparece no menu como "Em breve").
+
+| Ficheiro | Para que serve |
+|---|---|
+
+## `broadsport/tracking/`
+
+Tracking de jogadores: medidas do campo e calibração (court.py), deteção (detector.py), seguimento (tracker.py).
+
+| Ficheiro | Para que serve |
+|---|---|
+| `court.py` | Campos (medidas oficiais) e calibração câmara -> campo. |
+| `detector.py` | Deteção de pessoas na imagem. |
+| `tracker.py` | Seguimento de jogadores em desportos de rede (ténis/padel): uma pessoa por meio-campo. |
+
+## `broadsport/ui/`
+
+Interface comum: janela principal, configuração, menu, multiview, editor de grafismos, atualizações.
+
+| Ficheiro | Para que serve |
+|---|---|
+| `custom_graphics.py` | Painel do operador para os grafismos personalizados (templates, PSD e GTZIP do vMix). |
+| `home.py` | Menu inicial: um cartão por desporto registado (broadsport/sports/*). |
+| `main_window.py` | Janela principal: tutorial ▸ configuração ▸ menu de desportos ▸ ecrã do desporto. |
+| `multiview.py` | Multiview nos ecrãs secundários (saídas HDMI da placa gráfica). |
+| `setup_wizard.py` | Configuração inicial (e depois em Definições ▸ Hardware). |
+| `style.py` | Aspeto da interface (tema escuro). Mude as cores aqui. |
+| `template_editor.py` | Editor de grafismos personalizados (tipo GT Title Designer do vMix). |
+| `tutorial.py` | Tutorial de primeira utilização. |
+| `update_dialog.py` | Janela de atualização: novidades, download com progresso e instalação. |
+| `widgets.py` | Peças de interface partilhadas por todos os ecrãs. |
+
+## `broadsport/video/`
+
+Vídeo: tipos comuns (base.py), NDI, DeckLink, fontes de teste e o motor que liga entrada, grafismo e saídas.
+
+| Ficheiro | Para que serve |
+|---|---|
+| `base.py` | Tipos comuns de vídeo: frame, formatos, entrada e saída. |
+| `decklink.py` | Placas Blackmagic DeckLink (entrada, saída e keyer) através do driver Desktop Video. |
+| `devices.py` | Lista o hardware para o ecrã de configuração: placas de rede, de som, DeckLink e fontes NDI. |
+| `engine.py` | Motor de emissão: liga a entrada, o grafismo e as saídas. |
+| `ndi.py` | NDI (entrada e saída) através da biblioteca oficial NDI, sem dependências Python. |
+| `sources.py` | Entradas sem hardware: padrão de teste e ficheiro de vídeo (ensaios, testar o tracking). |
+
+## Outras pastas
+
+| Pasta | Conteúdo |
+|---|---|
+| `tests/` | Testes automáticos, uma pasta por área (`core`, `tennis`, `team`, `tracking`). Correr: `pytest -q` |
+| `tools/` | Ferramentas: pré-visualizar grafismos, gerar o ícone, gerar este mapa |
+| `themes/` | Temas do grafismo (cores, letra, posições) em JSON |
+| `config/` | Configuração editável sem mexer no código (ex.: endereços da ATP) |
+| `packaging/` | Criar o .exe (PyInstaller) e o instalador (Inno Setup) |
+| `docs/` | Documentação |
+| `.github/workflows/` | Testes e publicação automática das versões |

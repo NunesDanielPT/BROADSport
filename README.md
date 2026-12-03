@@ -29,7 +29,7 @@ Feito por **Daniel Nunes**.
 | Ténis: tracking dos jogadores (IA), distância percorrida e mapa de calor | ✅ lógica testada, falta afinar com vídeo real |
 | Padel (motor do ténis, ponto de ouro) | ✅ |
 | Futebol e Futsal: relógio, golos, cartões, faltas acumuladas | ✅ básico |
-| **Grafismos personalizados** (tipo GT Title do vMix): importar PSD, camadas, lettering ligado aos dados, animações de entrada/saída por camada, editor visual | ✅ (texto de PSD testado só com layers de imagem) |
+| **Grafismos personalizados** (tipo GT Title do vMix): importar **GTZIP do vMix** e PSD, camadas, lettering ligado aos dados, animações de entrada/saída por camada, editor visual | ✅ (texto de PSD testado só com layers de imagem) |
 | Ciclismo, Basquetebol, Voleibol, Andebol, Hóquei em patins | 🕒 "Em breve" no menu |
 | Interface em inglês | 🕒 opção existe, textos ainda em português |
 
@@ -68,8 +68,9 @@ A app verifica ao abrir (e de 6 em 6 horas): mostra as novidades do `CHANGELOG.m
 ## Documentação (para alterar sem precisar do Claude)
 
 - [docs/ARQUITETURA.md](docs/ARQUITETURA.md) — mapa das pastas e por onde passa o vídeo
+- [docs/MAPA-DO-CODIGO.md](docs/MAPA-DO-CODIGO.md) — cada ficheiro do código e para que serve
 - [docs/ADICIONAR-DESPORTO.md](docs/ADICIONAR-DESPORTO.md) — passo a passo para um desporto novo
-- [docs/GRAFISMOS-PSD.md](docs/GRAFISMOS-PSD.md) — grafismos a partir de PSD, campos e animações
+- [docs/GRAFISMOS-PSD.md](docs/GRAFISMOS-PSD.md) — grafismos a partir de GTZIP (vMix) e PSD, campos e animações
 - [docs/OVERLAYS.md](docs/OVERLAYS.md) — criar/alterar grafismos por código e temas
 - [docs/TENIS.md](docs/TENIS.md) — regras, operação, estatísticas, base de dados, ATP
 - [docs/HARDWARE.md](docs/HARDWARE.md) — NDI, DeckLink, key, tracking e lista de testes

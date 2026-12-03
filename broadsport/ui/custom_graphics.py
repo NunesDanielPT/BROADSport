@@ -1,4 +1,4 @@
-"""Painel do operador para os grafismos personalizados (templates/PSD).
+"""Painel do operador para os grafismos personalizados (templates, PSD e GTZIP do vMix).
 
 Usado por todos os desportos: escolhe o template, preenche os campos manuais,
 faz TAKE/CLEAR e abre o editor. Os campos ligados aos dados do desporto são
@@ -19,8 +19,9 @@ from .widgets import OverlayButton, button, label
 
 
 class CustomGraphicsPanel(QGroupBox):
-    def __init__(self, engine, sport: str, context: Callable[[], dict]):
-        super().__init__("Grafismos personalizados (templates / PSD)")
+    def __init__(self, engine, sport: str, context: Callable[[], dict], player_names: Callable[[], list] | None = None):
+        """player_names: se for dado, aparece a escolha 'Jogador A/B' para os campos {player.*}."""
+        super().__init__("Grafismos personalizados (templates / PSD / GTZIP)")
         self.engine, self.sport, self.get_context = engine, sport, context
         self.mgr = engine.overlays
         ensure_examples()
@@ -32,6 +33,14 @@ class CustomGraphicsPanel(QGroupBox):
         row.addWidget(button("⟳", self.reload, tooltip="Recarregar lista"))
         row.addWidget(button("Editor…", self.open_editor))
         lay.addLayout(row)
+        self.side = 0
+        self.player_names = player_names
+        if player_names:
+            self.side_combo = QComboBox()
+            self.side_combo.setToolTip("Jogador usado nos campos {player.…} (ex.: o seu título de estatísticas)")
+            self.side_combo.currentIndexChanged.connect(self._side_changed)
+            lay.addWidget(self.side_combo)
+            self._fill_sides()
         self.fields = QTableWidget(0, 2)
         self.fields.setHorizontalHeaderLabels(["Campo", "Valor"])
         self.fields.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
@@ -45,6 +54,21 @@ class CustomGraphicsPanel(QGroupBox):
         lay.addWidget(self.take_btn)
         self.overlays: dict[str, TemplateOverlay] = {}
         self.reload()
+
+    def _fill_sides(self):
+        names = self.player_names() if self.player_names else []
+        self.side_combo.blockSignals(True)
+        cur = self.side
+        self.side_combo.clear()
+        for i, n in enumerate(names[:2]):
+            self.side_combo.addItem(f"Jogador {'AB'[i]}: {n}")
+        self.side_combo.setCurrentIndex(cur)
+        self.side_combo.blockSignals(False)
+
+    def _side_changed(self, i: int):
+        self.side = max(0, i)
+        self.update_context()
+        self._fill_fields()
 
     def current(self) -> TemplateOverlay | None:
         return self.overlays.get(self.combo.currentData() or "")
@@ -113,6 +137,12 @@ class CustomGraphicsPanel(QGroupBox):
                 ov.set_manual(key, value)
 
     def update_context(self):
+        if self.player_names and hasattr(self, "side_combo"):
+            names = self.player_names()
+            for i, n in enumerate(names[:2]):
+                if i < self.side_combo.count() and self.side_combo.itemText(i) != f"Jogador {'AB'[i]}: {n}":
+                    self._fill_sides()
+                    break
         try:
             ctx = self.get_context()
         except Exception:

@@ -1,4 +1,4 @@
-"""Grafismos do ténis.
+"""Grafismos do ténis: marcador, apresentações, estatísticas, mapa de calor, resultado, mensagens.
 
 Cada classe é um grafismo que o operador põe no ar (TAKE) ou tira (CLEAR).
 Os dados chegam por update_data(...) a partir do ecrã de trabalho (workspace).
@@ -171,7 +171,7 @@ def initials(pl: dict) -> str:
 
 
 def _player_facts(pl: dict) -> list[tuple[str, str]]:
-    from .database import age_from
+    from ..data.database import age_from
 
     facts = []
     if pl.get("ranking"):
@@ -258,7 +258,7 @@ class MatchupCard(Overlay):
 
         # comparação ao centro
         rows = []
-        from .database import age_from
+        from ..data.database import age_from
         for label, fa, fb in (
             ("RANKING", pa.get("ranking") and f"#{pa['ranking']}", pb.get("ranking") and f"#{pb['ranking']}"),
             ("IDADE", age_from(pa.get("birth_date")), age_from(pb.get("birth_date"))),

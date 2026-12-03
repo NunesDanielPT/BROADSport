@@ -30,7 +30,7 @@ from PySide6.QtWidgets import QDialog, QHBoxLayout, QVBoxLayout
 from broadsport.core.paths import data_dir
 from broadsport.ui.widgets import button, label
 
-from .. import atp
+from ..data import atp
 
 log = logging.getLogger(__name__)
 

@@ -16,10 +16,11 @@ from PySide6.QtCore import QPointF, QRectF, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout,
                                QGroupBox, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QListWidget,
-                               QMessageBox, QSlider, QSpinBox, QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout,
+                               QMessageBox, QScrollArea, QSlider, QSpinBox, QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
 from broadsport.overlays.templates import (EASINGS, EFFECTS, Layer, Template, TemplateOverlay, delete_template,
+                                           import_gtzip,
                                            duplicate, import_psd, list_templates, templates_dir)
 from broadsport.overlays.theme import Theme, load_theme
 
@@ -133,7 +134,8 @@ class TemplateEditor(QDialog):
         self.tpl_list = QListWidget()
         self.tpl_list.currentRowChanged.connect(self._open_index)
         ll.addWidget(self.tpl_list, 1)
-        for text, fn in (("+ Novo", self._new), ("Importar PSD…", self._import_psd), ("Duplicar", self._duplicate),
+        for text, fn in (("+ Novo", self._new), ("Importar PSD…", self._import_psd),
+                         ("Importar GTZIP (vMix)…", self._import_gtzip), ("Duplicar", self._duplicate),
                          ("Abrir pasta", self._open_folder), ("Apagar", self._delete)):
             ll.addWidget(button(text, fn, "Danger" if text == "Apagar" else None))
         split.addWidget(left)
@@ -200,6 +202,7 @@ class TemplateEditor(QDialog):
 
         rl.addWidget(label("Camadas (a de baixo da lista fica por cima)", "Muted"))
         self.layers = QListWidget()
+        self.layers.setMinimumHeight(170)
         self.layers.currentRowChanged.connect(self._select_layer)
         rl.addWidget(self.layers, 1)
         lb = QHBoxLayout()
@@ -210,8 +213,13 @@ class TemplateEditor(QDialog):
         rl.addLayout(lb)
         self.props = QFormLayout()
         pw = QWidget()
+        self._props_widget = pw
+        pw.setObjectName("Page")
         pw.setLayout(self.props)
-        rl.addWidget(pw, 2)
+        props_scroll = QScrollArea()
+        props_scroll.setWidgetResizable(True)
+        props_scroll.setWidget(pw)
+        rl.addWidget(props_scroll, 2)
         bottom = QHBoxLayout()
         bottom.addStretch()
         bottom.addWidget(button("Fechar", self.close))
@@ -257,7 +265,7 @@ class TemplateEditor(QDialog):
         self._fill_layers()
         self._fill_fields()
         self.scrub.setValue(1000)
-        self.canvas.redraw()
+        self._scrub(1000)
 
     def _new(self):
         name, ok = QInputDialog.getText(self, "Novo grafismo", "Nome:")
@@ -283,6 +291,25 @@ class TemplateEditor(QDialog):
         QMessageBox.information(self, "PSD", f"{len(t.layers)} camadas importadas.\nCampos ligados: "
                                 f"{', '.join(t.fields()) or 'nenhum (renomeie layers para {campo})'}")
         self._reload_list(t.name)
+
+    def _import_gtzip(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Importar título do vMix", "", "vMix GT Title (*.gtzip)")
+        if not path:
+            return
+        name, ok = QInputDialog.getText(self, "Importar GTZIP", "Nome do grafismo:", text=Path(path).stem)
+        if not ok:
+            return
+        try:
+            rep = import_gtzip(path, name.strip() or Path(path).stem, sport=self.sport)
+        except Exception as exc:
+            QMessageBox.warning(self, "GTZIP", f"Não foi possível importar:\n{exc}")
+            return
+        msg = (f"{len(rep.template.layers)} camadas importadas.\n\nCampos: "
+               f"{', '.join(rep.fields) or 'nenhum'}")
+        if rep.skipped:
+            msg += "\n\nNão importado (ainda não suportado):\n• " + "\n• ".join(rep.skipped[:15])
+        QMessageBox.information(self, "GTZIP", msg)
+        self._reload_list(rep.template.name)
 
     def _duplicate(self):
         if not self.tpl:
@@ -402,6 +429,7 @@ class TemplateEditor(QDialog):
             self.props.removeRow(0)
         if ly is None:
             self.props.addRow(label("Selecione uma camada (na lista ou clicando no ecrã).", "Muted", wrap=True))
+            self._props_widget.setMinimumHeight(0)
             return
 
         def changed():
@@ -462,14 +490,19 @@ class TemplateEditor(QDialog):
 
         self.props.addRow("ID", line("id"))
         self.props.addRow(check("visible", "Visível"))
-        pos = QHBoxLayout()
-        for a in ("x", "y", "w", "h"):
-            pos.addWidget(label(a))
-            pos.addWidget(num(a))
-        self.props.addRow("Posição", pos)
+        for title, pair in (("Posição (x, y)", ("x", "y")), ("Tamanho (l, a)", ("w", "h"))):
+            row_ = QHBoxLayout()
+            for a in pair:
+                row_.addWidget(num(a))
+            self.props.addRow(title, row_)
         self.props.addRow("Opacidade", num("opacity", 0, 1, 2))
+        self.props.addRow("Rotação (graus)", num("rotation", -360, 360, 1))
         if ly.type == "text":
-            self.props.addRow("Texto", line("text"))
+            self.props.addRow("Texto ou {campo}", line("text"))
+            fb = QLineEdit(ly.fallback or "")
+            fb.setPlaceholderText("mostrado quando o campo está vazio")
+            fb.editingFinished.connect(lambda: (setattr(ly, "fallback", fb.text() or None), changed()))
+            self.props.addRow("Texto por defeito", fb)
             self.props.addRow("Letra (vazio = tema)", line("font"))
             self.props.addRow("Tamanho", num("size", 4, 500))
             self.props.addRow("Peso", combo(["300", "400", "600", "700", "900"], lambda: str(ly.weight),
@@ -477,19 +510,30 @@ class TemplateEditor(QDialog):
             self.props.addRow("Cor", color("color"))
             self.props.addRow("Alinhamento", combo(["left", "center", "right"], lambda: ly.align,
                                                    lambda v: setattr(ly, "align", v)))
+            self.props.addRow("Vertical", combo(["top", "center", "bottom"], lambda: ly.valign,
+                                                lambda v: setattr(ly, "valign", v)))
             self.props.addRow(check("uppercase", "MAIÚSCULAS"))
             self.props.addRow(check("fit", "Encolher para caber"))
         elif ly.type == "image":
             self.props.addRow("Imagem ou {campo}", line("src"))
             self.props.addRow(check("keep_aspect", "Manter proporção"))
         else:
+            self.props.addRow("Forma", combo(["rect", "ellipse"], lambda: ly.shape, lambda v: setattr(ly, "shape", v)))
             self.props.addRow("Cor", color("fill"))
             self.props.addRow("Cantos", num("radius", 0, 500))
+            if not ly.stroke:
+                ly.stroke = ""
+            self.props.addRow("Contorno (px)", num("stroke_width", 0, 100, 1))
+            self.props.addRow("Cor do contorno", color("stroke") if ly.stroke else button(
+                "Escolher…", lambda: (setattr(ly, "stroke", "#FFFFFFFF"), self._build_props(ly))))
         for key, title in (("anim_in", "Entrada"), ("anim_out", "Saída")):
             a = getattr(ly, key)
             row = QHBoxLayout()
             eff = QComboBox()
-            eff.addItems(EFFECTS)
+            eff.setEditable(True)          # aceita combinações, ex.: "fade+fly_left"
+            for k_, desc in EFFECTS.items():
+                eff.addItem(k_)
+                eff.setItemData(eff.count() - 1, desc, Qt.ItemDataRole.ToolTipRole)
             eff.setCurrentText(a.get("effect", "fade"))
             eff.currentTextChanged.connect(lambda v, a=a: (a.__setitem__("effect", v), changed()))
             row.addWidget(eff)
@@ -508,6 +552,12 @@ class TemplateEditor(QDialog):
             ea.currentTextChanged.connect(lambda v, a=a: (a.__setitem__("ease", v), changed()))
             row.addWidget(ea)
             self.props.addRow(title, row)
+        if ly.auto_out:
+            ao = ly.auto_out
+            self.props.addRow("Sai sozinha", label(f"{ao.get('effect')} aos {ao.get('delay', 0):.2f} s "
+                                                   f"({ao.get('duration', 0):.2f} s)", "Muted"))
+        # a altura certa só se sabe depois de o Qt arrumar as linhas novas
+        QTimer.singleShot(0, lambda: self._props_widget.setMinimumHeight(self.props.sizeHint().height() + 12))
 
     # -- campos ------------------------------------------------------------------------
     def _fill_fields(self):
@@ -550,8 +600,8 @@ class TemplateEditor(QDialog):
         if self._anim_timer.isActive():
             return
         total = self._total()
-        if v >= 1000:
-            self.canvas.t_in, self.canvas.t_out = 99.0, None
+        if v >= 1000:   # "no ar": tudo já entrou (antes de saídas automáticas)
+            self.canvas.t_in, self.canvas.t_out = (self.tpl.in_duration() + 0.01 if self.tpl else 99.0), None
             self.time_lbl.setText("no ar")
             self.canvas.redraw()
         else:

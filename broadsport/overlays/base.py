@@ -1,4 +1,6 @@
-"""Sistema de overlays: cada grafismo é uma classe Overlay; o OverlayManager
+"""Sistema de overlays: Overlay (um grafismo) e OverlayManager (TAKE/CLEAR, animação, imagem com alfa).
+
+Cada grafismo é uma classe Overlay; o OverlayManager
 desenha todos os que estão no ar numa imagem transparente (BGRA com alfa).
 
 Ciclo de vida de um overlay:

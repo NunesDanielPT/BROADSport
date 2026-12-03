@@ -1,4 +1,6 @@
-"""Lista o hardware disponível para o ecrã de configuração: placas de rede,
+"""Lista o hardware para o ecrã de configuração: placas de rede, de som, DeckLink e fontes NDI.
+
+Lista o hardware disponível para o ecrã de configuração: placas de rede,
 placas de som, placas DeckLink e fontes NDI. Cada função nunca lança erro:
 devolve lista vazia e uma mensagem se algo não estiver instalado."""
 

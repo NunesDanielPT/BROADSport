@@ -1,4 +1,6 @@
-"""Liga o motor de pontuação aos grafismos: transforma o estado do encontro nos
+"""Ponte entre o jogo e os grafismos: transforma o estado do encontro nos dados de cada overlay.
+
+Liga o motor de pontuação aos grafismos: transforma o estado do encontro nos
 dados que cada overlay precisa. O ecrã de trabalho chama push_all() sempre que
 há um ponto novo, e os grafismos atualizam-se sozinhos no ar."""
 
@@ -9,9 +11,9 @@ import time
 
 from broadsport.overlays.base import OverlayManager
 
-from .database import player_short
-from .scoring import TennisMatch
-from .stats import STAT_SETS, stat_table
+from ..data.database import player_short
+from ..engine.scoring import TennisMatch
+from ..engine.stats import STAT_SETS, stat_table
 
 
 def sets_payload(m: TennisMatch) -> list[dict]:
@@ -91,7 +93,7 @@ class TennisPresenter:
         return f"FIM DO {done}.º SET" if done else "RESULTADO"
 
     def push_stats(self, m: TennisMatch, set_name: str = "Resumo do encontro", title: str | None = None) -> None:
-        from .stats import PlayerStats
+        from ..engine.stats import PlayerStats
 
         extra = (PlayerStats(distance_m=self.movement["distance_m"][0]),
                  PlayerStats(distance_m=self.movement["distance_m"][1]))
@@ -113,25 +115,32 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", t).strip("_")
 
 
-def template_context(pres: "TennisPresenter", m: TennisMatch) -> dict:
-    """Campos disponíveis nos grafismos personalizados: {player_a.last_name}, {score.points_a}, ...
+def template_context(pres: "TennisPresenter", m: TennisMatch, side: int = 0) -> dict:
+    """Campos disponíveis nos grafismos personalizados: {player.last_name}, {player_a.age}, {score.points_a}, ...
 
+    `player.*` = o jogador escolhido no painel (A ou B) — para títulos de um só jogador.
     A lista completa aparece no editor de grafismos (tabela de campos) e em docs/GRAFISMOS-PSD.md.
     """
+    from broadsport.overlays.draw import flag_path
     from broadsport.overlays.templates import flatten
 
-    from .database import age_from
+    from ..data.countries import country_name
+    from ..data.database import age_from
 
     ctx: dict = {}
     names = pres.names()
-    for side, key in ((0, "player_a"), (1, "player_b")):
-        pl = dict(pres.players[side] or {})
+    for s_, key in ((0, "player_a"), (1, "player_b")):
+        pl = dict(pres.players[s_] or {})
         pl.pop("skills", None)
         pl["name"] = f"{pl.get('first_name', '')} {pl.get('last_name', '')}".strip()
-        pl["short"] = names[side]
+        pl["short"] = names[s_] if pl.get("last_name") or pl.get("short_name") else ""
         pl["age"] = age_from(pl.get("birth_date")) or ""
-        pl["seed"] = pres.seeds[side] if side < len(pres.seeds) else ""
-        ctx[key] = pl
+        pl["birth_year"] = (pl.get("birth_date") or "")[:4]
+        pl["country_name"] = country_name(pl.get("country_code"), pl.get("nationality"))
+        pl["flag_path"] = flag_path(pl.get("country_code", "")) or ""
+        pl["seed"] = pres.seeds[s_] if s_ < len(pres.seeds) else ""
+        ctx[key] = {k: v for k, v in pl.items() if v not in (None, "")}
+    ctx["player"] = ctx["player_b" if side == 1 else "player_a"]
     pts = m.point_labels()
     sc = {"points_a": pts[0], "points_b": pts[1], "sets_a": m.sets_won(0), "sets_b": m.sets_won(1),
           "games_a": m.current_set.games[0], "games_b": m.current_set.games[1], "line": m.score_line(),
@@ -144,7 +153,7 @@ def template_context(pres: "TennisPresenter", m: TennisMatch) -> dict:
     ctx["event"] = dict(pres.event)
     ctx["duration"] = pres.duration_text()
     try:
-        from .stats import PlayerStats, stat_table
+        from ..engine.stats import PlayerStats, stat_table
 
         extra = (PlayerStats(distance_m=pres.movement["distance_m"][0]),
                  PlayerStats(distance_m=pres.movement["distance_m"][1]))

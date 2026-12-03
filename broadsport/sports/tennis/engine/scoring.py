@@ -1,4 +1,4 @@
-"""Motor de pontuação do ténis.
+"""Motor de pontuação do ténis: pontos, jogos, sets, tie-breaks, serviço e mudanças de campo.
 
 (O padel reutiliza este motor com as suas próprias regras, definidas em broadsport/sports/padel.)
 

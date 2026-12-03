@@ -1,4 +1,6 @@
-"""Desporto: Futsal. Relógio parado e faltas acumuladas por parte
+"""Desporto: Futsal (relógio parado, faltas acumuladas). Usa o motor partilhado de equipa.
+
+Relógio parado e faltas acumuladas por parte
 (a partir da 6.ª falta há livre direto sem barreira). Usa o motor partilhado de equipa."""
 
 from broadsport.core.sports import SportInfo, SportModule, register_sport

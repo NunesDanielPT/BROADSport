@@ -1,4 +1,4 @@
-"""Desporto: Padel.
+"""Desporto: Padel (regras, campo e registo; reutiliza o motor do ténis).
 
 Tudo o que é do padel está aqui: regras (formatos), medidas do campo e registo no menu.
 A pontuação, as estatísticas e o ecrã de trabalho reutilizam o motor do ténis
@@ -13,7 +13,7 @@ register_court("padel", CourtSpec("Padel", 20.0, 10.0, 0.5, 0.5, grid=(20, 40), 
 
 
 def presets():
-    from broadsport.sports.tennis.scoring import MatchFormat
+    from broadsport.sports.tennis.engine.scoring import MatchFormat
 
     return {
         "padel_golden": MatchFormat("Padel — ponto de ouro", advantage=False, doubles=True),

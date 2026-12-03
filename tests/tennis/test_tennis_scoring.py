@@ -1,7 +1,7 @@
 import pytest
 
-from broadsport.sports.tennis.scoring import A, B, PRESETS, MatchFormat, PointKind, TennisMatch
-from broadsport.sports.tennis.stats import compute_stats, stat_table
+from broadsport.sports.tennis.engine.scoring import A, B, PRESETS, MatchFormat, PointKind, TennisMatch
+from broadsport.sports.tennis.engine.stats import compute_stats, stat_table
 
 
 def win_game(m: TennisMatch, side: int):
@@ -239,7 +239,7 @@ def test_stats():
 
 
 def test_atp_profile_from_copied_text():
-    from broadsport.sports.tennis.atp import parse_profile_text
+    from broadsport.sports.tennis.data.atp import parse_profile_text
 
     copied = ('{"LastName":"Borges","FirstName":"Nuno","BirthCity":"Maia, Portugal","Coach":"Hugo Anao, Rui Machado",'
               '"BirthDate":"1997-02-19T00:00:00","NatlId":"POR","HeightCm":185,"WeightKg":78,'

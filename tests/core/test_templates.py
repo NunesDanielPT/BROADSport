@@ -30,11 +30,11 @@ def test_fields_and_flatten():
 def test_layer_animation_timeline():
     ly = Layer("x", anim_in={"effect": "fade", "delay": 0.2, "duration": 0.4, "ease": "linear"},
                anim_out={"effect": "fade", "delay": 0.0, "duration": 0.5, "ease": "linear"})
-    assert layer_state(ly, 0.1, None) == 0.0
-    assert abs(layer_state(ly, 0.4, None) - 0.5) < 1e-6
-    assert layer_state(ly, 1.0, None) == 1.0
-    assert abs(layer_state(ly, 5.0, 0.25) - 0.5) < 1e-6
-    assert layer_state(ly, 5.0, 1.0) == 0.0
+    assert layer_state(ly, 0.1, None)[0] == 0.0
+    assert abs(layer_state(ly, 0.4, None)[0] - 0.5) < 1e-6
+    assert layer_state(ly, 1.0, None)[0] == 1.0
+    assert abs(layer_state(ly, 5.0, 0.25)[0] - 0.5) < 1e-6
+    assert layer_state(ly, 5.0, 1.0)[0] == 0.0
 
 
 def test_render_template_and_take_clear():

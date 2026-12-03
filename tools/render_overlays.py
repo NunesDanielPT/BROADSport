@@ -20,9 +20,9 @@ from PySide6.QtGui import QGuiApplication  # noqa: E402
 
 from broadsport.overlays.base import OverlayManager, composite  # noqa: E402
 from broadsport.overlays.theme import load_theme  # noqa: E402
-from broadsport.sports.tennis.overlays import ALL_OVERLAYS  # noqa: E402
-from broadsport.sports.tennis.presenter import TennisPresenter  # noqa: E402
-from broadsport.sports.tennis.scoring import A, B, PRESETS, PointKind, TennisMatch  # noqa: E402
+from broadsport.sports.tennis.graphics.overlays import ALL_OVERLAYS  # noqa: E402
+from broadsport.sports.tennis.graphics.presenter import TennisPresenter  # noqa: E402
+from broadsport.sports.tennis.engine.scoring import A, B, PRESETS, PointKind, TennisMatch  # noqa: E402
 
 SAMPLE_PLAYERS = [
     {"first_name": "João", "last_name": "Silva", "short_name": "J. SILVA", "country_code": "POR",

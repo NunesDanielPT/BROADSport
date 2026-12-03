@@ -147,6 +147,7 @@ def parse_profile(d: dict, atp_id: str) -> dict[str, Any]:
         "first_name": _pick(d, "FirstName", "PlayerFirstName", default=""),
         "last_name": _pick(d, "LastName", "PlayerLastName", default=""),
         "country_code": _pick(d, "NatlId", "Nationality.Id", "PlayerCountryCode", default=""),
+        "nationality": _pick(d, "Nationality", default="") if isinstance(d.get("Nationality"), str) else "",
         "birth_date": str(birth)[:10],
         "birth_place": _pick(d, "BirthCity", "BirthPlace", default=""),
         "height_cm": _pick(d, "HeightCm"),

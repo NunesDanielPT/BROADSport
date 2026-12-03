@@ -18,115 +18,29 @@ import uuid
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QCompleter, QFileDialog, QFormLayout, QGridLayout, QGroupBox,
-                               QHBoxLayout, QHeaderView, QLineEdit, QMessageBox, QRadioButton, QScrollArea,
-                               QSpinBox, QSplitter, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLineEdit,
+                               QMessageBox, QRadioButton, QScrollArea, QSpinBox, QSplitter, QTabWidget, QVBoxLayout,
+                               QWidget)
 
-from broadsport.core.paths import data_dir, exports_dir
+from broadsport.core.paths import data_dir
 from broadsport.tracking.court import Calibration
 from broadsport.tracking.tracker import NetSportTracker
 from broadsport.ui.custom_graphics import CustomGraphicsPanel
 from broadsport.ui.widgets import OverlayButton, PreviewWidget, button, label
 
-from ..database import TennisDatabase, player_display_name
-from ..overlays import ALL_OVERLAYS
-from ..presenter import TennisPresenter, template_context
-from ..scoring import A, B, PRESETS, PointKind, TennisMatch
-from ..stats import STAT_SETS
-from .dialogs import AtpSearchDialog, CalibrationDialog, PlayerDialog
-
-
-def import_from_atp(parent, db: TennisDatabase, atp_id: str | None = None, query: str = "") -> int | None:
-    """Importa da ATP (browser interno) e grava na base de dados. Devolve o id local do jogador."""
-    from .atp_browser import import_with_browser, webengine_available
-
-    if not webengine_available():   # sem browser interno: janela antiga de pesquisa
-        dlg = AtpSearchDialog(db, query, parent)
-        return dlg.player_id if dlg.exec() else None
-    data = import_with_browser(parent, atp_id, query)
-    if not data:
-        return None
-    data.pop("_missing", None)
-    if not data.get("short_name") and data.get("last_name"):
-        data["short_name"] = f"{(data.get('first_name') or '')[:1]}. {data['last_name']}".upper().strip(". ")
-    return db.save_player(data)
+from ..data.database import TennisDatabase
+from ..graphics.overlays import ALL_OVERLAYS
+from ..graphics.presenter import TennisPresenter, template_context
+from ..engine.scoring import A, B, PRESETS, PointKind, TennisMatch
+from ..engine.stats import STAT_SETS
+from .database_tab import DatabaseTab
+from .calibration_dialog import CalibrationDialog
+from .player_picker import PlayerPicker
 
 log = logging.getLogger(__name__)
 
 MESSAGES = ["", "Interrupção por chuva", "Tempo médico", "Desafio (Hawk-Eye)", "Aquecimento", "Pausa de casa de banho",
             "Mudança de campo", "Retoma em breve"]
-
-
-class PlayerPicker(QWidget):
-    """Campo de nome com sugestões da base de dados + botões ATP e editar."""
-
-    def __init__(self, db: TennisDatabase, title: str, on_change):
-        super().__init__()
-        self.db, self.on_change = db, on_change
-        self.player: dict = {}
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
-        row = QHBoxLayout()
-        self.edit = QLineEdit()
-        self.edit.setPlaceholderText(f"{title}: escreva o nome ou cole o link da ATP e carregue Enter")
-        self.completer = QCompleter([])
-        self.completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
-        self.completer.setFilterMode(Qt.MatchFlag.MatchContains)
-        self.completer.activated.connect(self._picked)
-        self.edit.setCompleter(self.completer)
-        self.edit.textEdited.connect(self._suggest)
-        self.edit.returnPressed.connect(self._enter)
-        row.addWidget(self.edit, 1)
-        row.addWidget(button("ATP", self._atp, tooltip="Procurar no site oficial da ATP"))
-        row.addWidget(button("✎", self._edit, tooltip="Ver/editar ficha (cria nova se não existir)"))
-        lay.addLayout(row)
-        self.info = label("", "Muted")
-        lay.addWidget(self.info)
-        self._map: dict[str, dict] = {}
-
-    def _suggest(self, text: str):
-        if len(text) < 2:
-            return
-        rows = self.db.search_players(text)
-        self._map = {f"{player_display_name(r)} ({r.get('country_code') or '—'})": r for r in rows}
-        self.completer.model().setStringList(list(self._map))  # type: ignore[attr-defined]
-
-    def _picked(self, text: str):
-        if text in self._map:
-            self.set_player(self._map[text])
-
-    def _enter(self):
-        text = self.edit.text().strip()
-        from .. import atp
-        if atp.looks_like_atp_link(text):
-            pid = import_from_atp(self, self.db, atp_id=atp.id_from_url(text))
-            if pid:
-                self.set_player(self.db.get_player(pid))
-            return
-        rows = self.db.search_players(text, 2)
-        if len(rows) == 1:
-            self.set_player(rows[0])
-        elif not rows:
-            self._atp()
-
-    def _atp(self):
-        pid = import_from_atp(self, self.db, query=self.edit.text().strip())
-        if pid:
-            self.set_player(self.db.get_player(pid))
-
-    def _edit(self):
-        base = self.player or {"last_name": self.edit.text().strip()}
-        dlg = PlayerDialog(self.db, base, self)
-        if dlg.exec() and dlg.player_id:
-            self.set_player(self.db.get_player(dlg.player_id))
-
-    def set_player(self, p: dict | None):
-        self.player = dict(p or {})
-        self.edit.setText(player_display_name(self.player))
-        bits = [self.player.get("country_code") or "", f"#{self.player['ranking']}" if self.player.get("ranking") else "",
-                self.player.get("plays") or ""]
-        self.info.setText("  ·  ".join(b for b in bits if b))
-        self.on_change()
 
 
 class TennisWorkspace(QWidget):
@@ -157,7 +71,8 @@ class TennisWorkspace(QWidget):
 
         tabs = QTabWidget()
         tabs.addTab(self._build_match_tab(), "Encontro")
-        tabs.addTab(self._build_db_tab(), "Base de dados")
+        self.db_tab = DatabaseTab(self.db, sport_id)
+        tabs.addTab(self.db_tab, "Base de dados")
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.addWidget(tabs)
@@ -365,7 +280,8 @@ class TennisWorkspace(QWidget):
         lay.addWidget(g)
 
         self.custom = CustomGraphicsPanel(self.engine, self.sport_id,
-                                          lambda: template_context(self.pres, self.match))
+                                          lambda: template_context(self.pres, self.match, self.custom.side),
+                                          player_names=self.pres.names)
         self.ov_buttons.append(self.custom.take_btn)
         lay.addWidget(self.custom)
 
@@ -389,148 +305,6 @@ class TennisWorkspace(QWidget):
         lay.addWidget(g)
         lay.addStretch()
         return w
-
-    # =====================================================================
-    # Separador "Base de dados"
-    # =====================================================================
-    def _build_db_tab(self) -> QWidget:
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        top = QHBoxLayout()
-        self.db_filter = QLineEdit()
-        self.db_filter.setPlaceholderText("Filtrar jogadores…")
-        self.db_filter.textChanged.connect(self._fill_players)
-        top.addWidget(self.db_filter, 1)
-        top.addWidget(button("+ Novo jogador", self._db_new))
-        top.addWidget(button("Procurar na ATP", self._db_atp))
-        top.addWidget(button("Editar", self._db_edit))
-        top.addWidget(button("Apagar", self._db_delete, "Danger"))
-        lay.addLayout(top)
-        self.players_tbl = QTableWidget(0, 8)
-        self.players_tbl.setHorizontalHeaderLabels(["Nome", "País", "Ranking", "Idade", "Altura", "Mão", "Títulos",
-                                                    "ID ATP"])
-        self.players_tbl.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        self.players_tbl.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.players_tbl.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.players_tbl.setAlternatingRowColors(True)
-        self.players_tbl.doubleClicked.connect(self._db_edit)
-        lay.addWidget(self.players_tbl, 2)
-
-        lay.addWidget(label("Encontros guardados", "H2"))
-        self.matches_tbl = QTableWidget(0, 6)
-        self.matches_tbl.setHorizontalHeaderLabels(["Data", "Torneio", "Ronda", "Jogador A", "Jogador B", "Resultado"])
-        self.matches_tbl.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self.matches_tbl.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        lay.addWidget(self.matches_tbl, 1)
-
-        io = QHBoxLayout()
-        io.addWidget(label("Exportar / importar:", "Muted"))
-        io.addWidget(button("Exportar JSON", self._export_json))
-        io.addWidget(button("Exportar CSV (Excel)", self._export_csv))
-        io.addWidget(button("Cópia da base (.sqlite)", self._export_sqlite))
-        io.addSpacing(20)
-        io.addWidget(button("Importar JSON", self._import_json))
-        io.addWidget(button("Importar jogadores CSV", self._import_csv))
-        io.addStretch()
-        lay.addLayout(io)
-        self._fill_players()
-        self._fill_matches()
-        return w
-
-    def _fill_players(self, *_):
-        from ..database import age_from
-
-        text = self.db_filter.text().strip()
-        rows = self.db.search_players(text, 5000) if text else self.db.all_players()
-        self.players_tbl.setRowCount(len(rows))
-        for r, p in enumerate(rows):
-            vals = [player_display_name(p), p.get("country_code") or "", p.get("ranking") or "",
-                    age_from(p.get("birth_date")) or "", p.get("height_cm") or "", p.get("plays") or "",
-                    p.get("titles") or "", p.get("atp_id") or ""]
-            for c, v in enumerate(vals):
-                it = QTableWidgetItem(str(v))
-                it.setData(Qt.ItemDataRole.UserRole, p["id"])
-                self.players_tbl.setItem(r, c, it)
-
-    def _fill_matches(self):
-        rows = self.db.recent_matches()
-        self.matches_tbl.setRowCount(len(rows))
-        for r, m in enumerate(rows):
-            for c, v in enumerate([m["played_at"][:16].replace("T", " "), m.get("tournament") or "", m["round"],
-                                   m.get("player_a") or "", m.get("player_b") or "", m["score_line"]]):
-                self.matches_tbl.setItem(r, c, QTableWidgetItem(str(v or "")))
-
-    def _selected_player_id(self) -> int | None:
-        it = self.players_tbl.item(self.players_tbl.currentRow(), 0)
-        return it.data(Qt.ItemDataRole.UserRole) if it else None
-
-    def _db_new(self):
-        if PlayerDialog(self.db, None, self).exec():
-            self._fill_players()
-
-    def _db_atp(self):
-        if import_from_atp(self, self.db, query=self.db_filter.text().strip()):
-            self._fill_players()
-
-    def _db_edit(self, *_):
-        pid = self._selected_player_id()
-        if pid and PlayerDialog(self.db, self.db.get_player(pid), self).exec():
-            self._fill_players()
-
-    def _db_delete(self):
-        pid = self._selected_player_id()
-        if pid and QMessageBox.question(self, "Apagar", "Apagar este jogador da base de dados?") == \
-                QMessageBox.StandardButton.Yes:
-            try:
-                self.db.delete_player(pid)
-            except Exception as exc:
-                QMessageBox.warning(self, "Apagar", f"Não foi possível apagar (tem encontros associados?)\n{exc}")
-            self._fill_players()
-
-    def _export_json(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Exportar base de dados",
-                                              str(exports_dir() / f"{self.sport_id}-{time.strftime('%Y%m%d')}.json"),
-                                              "JSON (*.json)")
-        if path:
-            self.db.export_json(path)
-            QMessageBox.information(self, "Exportar", f"Base de dados exportada para:\n{path}")
-
-    def _export_csv(self):
-        folder = QFileDialog.getExistingDirectory(self, "Pasta para os CSV", str(exports_dir()))
-        if folder:
-            files = self.db.export_csv(folder)
-            QMessageBox.information(self, "Exportar", "Criados:\n" + "\n".join(str(f) for f in files))
-
-    def _export_sqlite(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Cópia da base de dados",
-                                              str(exports_dir() / f"{self.sport_id}-{time.strftime('%Y%m%d')}.sqlite"),
-                                              "SQLite (*.sqlite)")
-        if path:
-            self.db.backup_sqlite(path)
-
-    def _import_json(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Importar base de dados", str(exports_dir()), "JSON (*.json)")
-        if not path:
-            return
-        try:
-            counts = self.db.import_json(path)
-        except Exception as exc:
-            QMessageBox.warning(self, "Importar", str(exc))
-            return
-        QMessageBox.information(self, "Importar", "\n".join(f"{k}: {v} registo(s)" for k, v in counts.items()))
-        self._fill_players()
-        self._fill_matches()
-
-    def _import_csv(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Importar jogadores (CSV)", "", "CSV (*.csv)")
-        if path:
-            try:
-                n = self.db.import_csv("players", path)
-            except Exception as exc:
-                QMessageBox.warning(self, "Importar", str(exc))
-                return
-            QMessageBox.information(self, "Importar", f"{n} jogador(es) importados/atualizados.")
-            self._fill_players()
 
     # =====================================================================
     # Pontuação
@@ -745,7 +519,7 @@ class TennisWorkspace(QWidget):
                                score_line=self.match.score_line(), winner=self.match.winner,
                                finished=self.match.finished)
             if self.match.finished:
-                self._fill_matches()
+                self.db_tab.fill_matches()
         except Exception:
             log.exception("guardar encontro")
 

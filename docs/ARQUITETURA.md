@@ -25,14 +25,25 @@ broadsport/
     engine.py            BroadcastEngine: entrada -> grafismo -> saídas
   overlays/
     base.py              Overlay (um grafismo) e OverlayManager (TAKE/CLEAR, animação, render com alfa)
-    draw.py              funções de desenho (painéis, texto, fotos, barras)
+    draw.py              funções de desenho (painéis, texto, fotos, bandeiras, barras)
     theme.py             temas (themes/*.json)
+    templates/           grafismos personalizados (tipo GT Title)
+      model.py           Template e Layer (template.json)
+      fields.py          campos {…} ligados aos dados
+      animation.py       efeitos e curvas de entrada/saída
+      render.py          desenhar no ar
+      importers/         psd.py (Photoshop), gtzip.py (vMix), bindings.py (ligação automática por nome)
   tracking/
     court.py             medidas dos campos + calibração (homografia)
     detector.py          deteção de pessoas (YOLO ONNX na GPU, ou HOG)
     tracker.py           seguir jogadores, distância, mapa de calor
   sports/                UMA PASTA POR DESPORTO — o código de um desporto só vive na pasta dele
-    tennis/              scoring.py, stats.py, database.py, atp.py, overlays.py, presenter.py, ui/
+    tennis/
+      engine/            regras: scoring.py (pontuação), stats.py (estatísticas) — sem interface
+      data/              database.py (base local), atp.py (site da ATP), countries.py (nomes dos países)
+      graphics/          overlays.py (grafismos), presenter.py (jogo -> grafismos)
+      ui/                workspace.py (ecrã), database_tab.py, player_picker.py, player_dialog.py,
+                         atp_browser.py, atp_search_dialog.py, calibration_dialog.py
     padel/               regras (formatos), campo e registo; reutiliza o motor do ténis
     football/            regras do futebol + campo (usa _shared/team)
     futsal/              regras do futsal + campo (usa _shared/team)
@@ -45,6 +56,10 @@ broadsport/
     setup_wizard.py      configuração de hardware
     home.py              cartões dos desportos
     widgets.py           peças comuns (preview, botões TAKE, tarefas em segundo plano)
+    custom_graphics.py   painel dos grafismos personalizados (escolha, campos, TAKE)
+    template_editor.py   editor de grafismos (importar PSD/GTZIP, camadas, animações)
+    multiview.py         multiview nos ecrãs secundários
+    update_dialog.py     atualização dentro da app
     style.py             cores da interface
 themes/                  temas do grafismo (JSON)
 config/atp.json          endereços do site da ATP (corrigir aqui se a ATP mudar)
@@ -52,6 +67,9 @@ tests/                   testes automáticos
 tools/render_overlays.py gera PNGs dos grafismos
 packaging/               PyInstaller + Inno Setup
 ```
+
+Lista completa, ficheiro a ficheiro: [MAPA-DO-CODIGO.md](MAPA-DO-CODIGO.md)
+(gerada por `python tools/mapa_do_codigo.py`).
 
 ## Regra de organização
 
@@ -82,10 +100,13 @@ O grafismo continua a sair mesmo que a entrada caia — a régie nunca fica sem 
 | Quero… | Ficheiro |
 |---|---|
 | Mudar cores/letra/posições do grafismo | `themes/default.json` (ou criar outro tema) |
-| Mudar o desenho de um grafismo de ténis | `broadsport/sports/tennis/overlays.py` |
-| Acrescentar uma estatística | `broadsport/sports/tennis/stats.py` (`compute_stats` + `STAT_ROWS`) |
-| Acrescentar um campo ao jogador | `broadsport/sports/tennis/database.py` (`SCHEMA`, `migrate`, `PLAYER_FIELDS`) |
-| Mudar regras/formatos de ténis | `broadsport/sports/tennis/scoring.py` (`PRESETS`) |
+| Mudar o desenho de um grafismo de ténis | `broadsport/sports/tennis/graphics/overlays.py` |
+| Acrescentar uma estatística | `broadsport/sports/tennis/engine/stats.py` (`compute_stats` + `STAT_ROWS`) |
+| Acrescentar um campo ao jogador | `broadsport/sports/tennis/data/database.py` (`SCHEMA`, `migrate`, `PLAYER_FIELDS`) |
+| Mudar regras/formatos de ténis | `broadsport/sports/tennis/engine/scoring.py` (`PRESETS`) |
+| O que vem do site da ATP | `broadsport/sports/tennis/data/atp.py` (`parse_profile`) e `config/atp.json` |
+| Nomes de camadas ligados sozinhos (NOME, PAÍS…) | `broadsport/overlays/templates/importers/bindings.py` |
+| Efeitos de animação dos templates | `broadsport/overlays/templates/animation.py` |
 | Mudar regras/formatos de padel | `broadsport/sports/padel/__init__.py` (`presets`) |
 | Mudar regras de futebol / futsal | `broadsport/sports/football/__init__.py` / `futsal/__init__.py` (`RULES`) |
 | Novo desporto | ver `docs/ADICIONAR-DESPORTO.md` |
