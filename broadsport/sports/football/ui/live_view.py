@@ -175,7 +175,9 @@ class FootballLiveView(QWidget):
         bar.addWidget(button("Terminar jogo e voltar à preparação", lambda: self._leave(True), "Danger"))
         lay.addLayout(bar)
         split = QSplitter(Qt.Orientation.Horizontal)
-        split.addWidget(self._build_center())
+        center = self._scroll(self._build_center())     # ecrãs mais pequenos: nada fica cortado em baixo
+        center.setMinimumWidth(700)
+        split.addWidget(center)
         split.addWidget(self._scroll(self._build_graphics()))
         split.setSizes([1200, 420])
         lay.addWidget(split, 1)
@@ -282,6 +284,9 @@ class FootballLiveView(QWidget):
 
         add("Marcador (S)", "scorebug")
         add("Apresentação do jogo", "match_intro")
+        # onze no campo (esquema, números e nomes) — também há o botão em cada equipa, à esquerda
+        self.lineup_home_btn = add("Onze / esquema — Casa", "lineup", lambda: self.pres.push_lineup(self.match, HOME))
+        self.lineup_away_btn = add("Onze / esquema — Fora", "lineup", lambda: self.pres.push_lineup(self.match, AWAY))
         add("Golo (último)", "goal")
         add("Cartão (último)", "card")
         add("Falta (última)", "foul")
@@ -368,6 +373,9 @@ class FootballLiveView(QWidget):
         extra = " · ".join(x for x in (s.get("competition"), s.get("round")) if x)
         self.title.setText(f"LIVE   {self.pres.teams[0]['name']}  vs  {self.pres.teams[1]['name']}"
                            + (f"   ·   {extra}" if extra else ""))
+        for b, nm in ((self.lineup_home_btn, names[0]), (self.lineup_away_btn, names[1])):
+            b.base_text = f"Onze / esquema — {nm}"
+            b.setText(f"★ {b.base_text}" if getattr(self, "overrides", {}).get("lineup") else b.base_text)
         self.panels[0].setTitle(names[0])
         if row["status"] != "finished":
             self.db.set_status(uid, "live")

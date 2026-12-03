@@ -1,5 +1,10 @@
 # BROADSport — novidades
 
+## 0.1.28
+
+- Futebol ▸ Live: **Onze / esquema** (o campo com o esquema, números e nomes) também na coluna Grafismo, um botão por equipa com o nome dela — antes só estava no fundo do painel de cada equipa e em ecrãs mais pequenos ficava escondido
+- O centro do Live passa a ter barra de deslocamento: em ecrãs pequenos nada fica cortado em baixo
+
 ## 0.1.27
 
 - **OVERLAYCREATOR** — o editor de grafismos foi refeito com base no GT Title do vMix (fase A):

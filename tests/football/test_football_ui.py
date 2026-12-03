@@ -154,3 +154,22 @@ def test_production_panel_comes_from_match(env):
     pp.c2.setText("Com Dois")
     pp._changed()
     assert ws.db.get_match(uid)["setup"]["commentator2"] == "Com Dois"
+
+
+def test_lineup_buttons_in_graphics_column(env):
+    from broadsport.core.settings import load_settings
+
+    ws = _ws(load_settings())
+    ws.prep.teams._examples()
+    ws.prep._new()
+    uid = ws.db.plans()[-1]["uid"]
+    t = ws.db.teams()
+    ws.db.update_plan(uid, ws.db.get_match(uid)["setup"], t[0]["id"], t[1]["id"])
+    live = ws.live
+    assert live.load(uid)
+    assert live.lineup_home_btn.text().startswith("Onze / esquema — ")
+    live.lineup_away_btn.click()
+    ov = live.mgr.get("lineup")
+    assert ov.is_on and ov.data.get("team_side") == 1
+    live.lineup_away_btn.click()
+    assert not ov.is_on
