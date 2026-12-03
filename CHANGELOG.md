@@ -1,5 +1,12 @@
 # BROADSport — novidades
 
+## 0.1.8
+
+- Nova aba **Testes** (em cada desporto e no menu inicial): barras EBU com identificação do veículo (OBVAN), evento e relógio, e tom de 1 kHz ("mil ciclos")
+- Áudio de teste: 2, 4, 8 ou 16 canais; tom em todos, só esquerdo (1, 3, 5…), só direito (2, 4, 6…), identificação EBU (esquerdo com cortes) ou só um canal; nível -18/-20 dBFS ou à escolha; ouvir na placa de som
+- O sinal de teste sai em todas as saídas: NDI com áudio e DeckLink com áudio embebido no SDI; aviso vermelho na barra de estado enquanto está no ar
+- Novo painel **Produção** (todos os desportos): árbitro, comentadores, identificação do veículo e imagem de drone, com TAKE/CLEAR; os nomes ficam guardados
+
 ## 0.1.7
 
 - Importar títulos do vMix (.gtzip): camadas, textos, imagens, formas, gradientes e as animações de entrada e saída (Fade, Fly, Reveal, Expand, Zoom, ZoomFade, Rotate…)

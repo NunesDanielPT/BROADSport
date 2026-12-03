@@ -26,6 +26,7 @@ from broadsport.core.paths import data_dir
 from broadsport.tracking.court import Calibration
 from broadsport.tracking.tracker import NetSportTracker
 from broadsport.ui.custom_graphics import CustomGraphicsPanel
+from broadsport.ui.production_panel import ProductionPanel
 from broadsport.ui.widgets import OverlayButton, PreviewWidget, button, label
 
 from ..data.database import TennisDatabase
@@ -278,6 +279,10 @@ class TennisWorkspace(QWidget):
         sp.addWidget(spb, 1)
         gl.addLayout(sp)
         lay.addWidget(g)
+
+        self.production = ProductionPanel(self.engine)
+        self.ov_buttons += self.production.buttons
+        lay.addWidget(self.production)
 
         self.custom = CustomGraphicsPanel(self.engine, self.sport_id,
                                           lambda: template_context(self.pres, self.match, self.custom.side),

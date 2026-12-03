@@ -34,6 +34,7 @@ Grafismo: sistema de overlays (base.py), desenho (draw.py), temas (theme.py) e t
 |---|---|
 | `base.py` | Sistema de overlays: Overlay (um grafismo) e OverlayManager (TAKE/CLEAR, animação, imagem com alfa). |
 | `draw.py` | Funções de desenho reutilizáveis pelos overlays de todos os desportos. |
+| `production.py` | Grafismos de produção comuns a todos os desportos: árbitro, comentadores, identificação do veículo, drone. |
 | `theme.py` | Temas do grafismo (cores, letra, posições) lidos de themes/*.json. |
 
 ## `broadsport/overlays/templates/`
@@ -207,9 +208,11 @@ Interface comum: janela principal, configuração, menu, multiview, editor de gr
 | `home.py` | Menu inicial: um cartão por desporto registado (broadsport/sports/*). |
 | `main_window.py` | Janela principal: tutorial ▸ configuração ▸ menu de desportos ▸ ecrã do desporto. |
 | `multiview.py` | Multiview nos ecrãs secundários (saídas HDMI da placa gráfica). |
+| `production_panel.py` | Painel "Produção": árbitro, comentadores, identificação do veículo e drone (TAKE/CLEAR). |
 | `setup_wizard.py` | Configuração inicial (e depois em Definições ▸ Hardware). |
 | `style.py` | Aspeto da interface (tema escuro). Mude as cores aqui. |
 | `template_editor.py` | Editor de grafismos personalizados (tipo GT Title Designer do vMix). |
+| `tests_page.py` | Aba "Testes": barras + identificação do veículo + tom de 1 kHz ("mil ciclos") para a continuidade. |
 | `tutorial.py` | Tutorial de primeira utilização. |
 | `update_dialog.py` | Janela de atualização: novidades, download com progresso e instalação. |
 | `widgets.py` | Peças de interface partilhadas por todos os ecrãs. |
@@ -226,6 +229,7 @@ Vídeo: tipos comuns (base.py), NDI, DeckLink, fontes de teste e o motor que lig
 | `engine.py` | Motor de emissão: liga a entrada, o grafismo e as saídas. |
 | `ndi.py` | NDI (entrada e saída) através da biblioteca oficial NDI, sem dependências Python. |
 | `sources.py` | Entradas sem hardware: padrão de teste e ficheiro de vídeo (ensaios, testar o tracking). |
+| `testsignal.py` | Sinais de teste para a continuidade/realização: barras de cor com identificação e tom de 1 kHz ("mil ciclos"). |
 
 ## Outras pastas
 

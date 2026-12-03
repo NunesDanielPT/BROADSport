@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QColorDialog, QFormLayout, QGridLayout, QGroupBox
 
 from broadsport.overlays.templates import flatten
 from broadsport.ui.custom_graphics import CustomGraphicsPanel
+from broadsport.ui.production_panel import ProductionPanel
 from broadsport.ui.widgets import OverlayButton, PreviewWidget, button, label
 
 from .clock import TeamMatch, TeamSportRules
@@ -143,6 +144,9 @@ class TeamWorkspace(QWidget):
         self.extra.valueChanged.connect(lambda v: setattr(self.match.clock, "added_minutes", v))
         gl.addWidget(self.extra)
         lay.addWidget(g)
+        self.production = ProductionPanel(self.engine)
+        self.ov_buttons += self.production.buttons
+        lay.addWidget(self.production)
         self.custom = CustomGraphicsPanel(self.engine, self.sport_id, self._context)
         self.ov_buttons.append(self.custom.take_btn)
         lay.addWidget(self.custom)

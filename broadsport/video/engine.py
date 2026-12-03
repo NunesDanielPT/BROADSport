@@ -60,6 +60,10 @@ def build_output(o: VideoOutputSettings) -> VideoOutput | None:
     return None
 
 
+class _Skip(Exception):
+    """Interno: salta o resto do ciclo de saída (o sinal de teste já foi enviado)."""
+
+
 class BroadcastEngine:
     def __init__(self, settings: AppSettings):
         self.settings = settings
@@ -78,6 +82,12 @@ class BroadcastEngine:
         self._stop = threading.Event()
         self.frame_listeners: list[Callable[[VideoFrame], None]] = []
         self._straight_cache: tuple[int, np.ndarray] | None = None
+        # sinal de teste (barras + 1 kHz): quando ativo substitui o grafismo em TODAS as saídas
+        self.test_signal = None            # SignalSettings ou None
+        self._test_tone = None
+        self._test_clock = None
+        self._test_frame: tuple[float, np.ndarray] | None = None
+        self.local_audio = None            # callback opcional: recebe o áudio de teste (ouvir na placa de som)
 
     # -- arranque / paragem ---------------------------------------------------
     def start(self) -> None:
@@ -148,12 +158,49 @@ class BroadcastEngine:
         self._straight_cache = (key, st)
         return st
 
+    # -- sinal de teste -------------------------------------------------------------
+    def start_test(self, cfg) -> None:
+        from .testsignal import FrameAudioClock, ToneGenerator
+
+        self._test_tone = ToneGenerator(cfg)
+        self._test_clock = FrameAudioClock(self.fps_num, self.fps_den)
+        self._test_frame = None
+        self.test_signal = cfg
+
+    def stop_test(self) -> None:
+        self.test_signal = None
+        self._test_tone = self._test_clock = None
+
+    def _test_picture(self) -> np.ndarray:
+        from .testsignal import render_picture
+
+        now = time.monotonic()
+        if self._test_frame is None or now - self._test_frame[0] >= 0.5:   # relógio atualiza 2x/s
+            self._test_frame = (now, render_picture(self.test_signal, self.width, self.height))
+        return self._test_frame[1]
+
+    def _send_test(self) -> None:
+        pic = self._test_picture()
+        audio = self._test_tone.next(self._test_clock.samples_for_next_frame())
+        for _cfg, out in self.outputs:
+            out.send(pic, premultiplied=True)          # opaco: o key fica todo "cheio" e a régie vê as barras
+            out.send_audio(audio)
+        cb = self.local_audio
+        if cb:
+            try:
+                cb(audio)
+            except Exception:
+                log.exception("áudio local")
+
     def _output_loop(self) -> None:
         period = self.fps_den / self.fps_num
         nxt = time.monotonic()
         count, t0 = 0, time.monotonic()
         while not self._stop.is_set():
             try:
+                if self.test_signal is not None:
+                    self._send_test()
+                    raise _Skip
                 fill, bbox = self.overlays.render()
                 program = None
                 for cfg, out in self.outputs:
@@ -167,6 +214,8 @@ class BroadcastEngine:
                 if self.input:
                     self.status["entrada"] = (f"{self.input.name}: erro {self.input.error}" if self.input.error
                                               else f"{self.input.name}: {self.input.frames_received} frames")
+            except _Skip:
+                pass
             except Exception as exc:
                 log.exception("Ciclo de saída")
                 self.status["saída"] = f"erro: {exc}"
@@ -182,6 +231,8 @@ class BroadcastEngine:
             time.sleep(max(0.0, delay))
 
     def program_frame(self, fill: np.ndarray | None = None, bbox=None) -> np.ndarray:
+        if self.test_signal is not None:     # o preview mostra o que está a sair
+            return self._test_picture()
         if fill is None:
             fill, bbox = self.overlays.render()
         src = self.latest_input()

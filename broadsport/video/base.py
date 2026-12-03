@@ -133,5 +133,8 @@ class VideoOutput:
     def send(self, bgra: np.ndarray, premultiplied: bool = True) -> None:
         raise NotImplementedError
 
+    def send_audio(self, planar: np.ndarray, sample_rate: int = 48000) -> None:
+        """Áudio float32 planar [canal][amostra], valores -1..1. Por defeito a saída não tem áudio."""
+
     def close(self) -> None:
         pass

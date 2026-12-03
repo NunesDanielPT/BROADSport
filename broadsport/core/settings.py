@@ -79,6 +79,18 @@ class TrackingSettings:
 
 
 @dataclass
+class ProductionSettings:
+    """Equipa e identificação da emissão (grafismos de produção e aba Testes)."""
+    obvan: str = ""                  # identificação do veículo / régie
+    ident_line: str = ""             # 2.ª linha da identificação (evento, local)
+    ident_line3: str = ""            # 3.ª linha (contacto, notas)
+    referee: str = ""
+    referee_role: str = "Árbitro de cadeira"
+    commentator1: str = ""
+    commentator2: str = ""
+
+
+@dataclass
 class MultiviewSettings:
     enabled: bool = False
     # nomes dos ecrãs (Qt) onde abrir o multiview; o ecrã principal nunca é usado
@@ -101,6 +113,8 @@ class AppSettings:
     network: NetworkSettings = field(default_factory=NetworkSettings)
     tracking: TrackingSettings = field(default_factory=TrackingSettings)
     multiview: MultiviewSettings = field(default_factory=MultiviewSettings)
+    production: ProductionSettings = field(default_factory=ProductionSettings)
+    test_signal: dict = field(default_factory=dict)   # última configuração da aba Testes
     check_updates: bool = True
     last_sport: str = ""
 

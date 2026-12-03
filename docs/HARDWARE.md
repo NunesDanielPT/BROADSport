@@ -36,3 +36,19 @@ Se algo falhar, o log está em `%APPDATA%\BROADSport\logs\broadsport.log`.
 - No Windows corre na placa gráfica via DirectML (NVIDIA/AMD/Intel). A RTX 5060 Ti ou a RTX 4060
   chegam bem para analisar 12–25 imagens/s.
 - Definições em `settings.json` → `tracking` (modelo, GPU, analisar 1 em cada N frames, confiança).
+
+## Testes de sinal (barras + mil ciclos)
+
+Aba **Testes** (dentro de cada desporto, ou no menu inicial ▸ *Testes de sinal*):
+
+- Imagem: barras EBU 75 % com o nome do veículo (OBVAN), 2 linhas de texto, o resumo do áudio e o relógio;
+  ou só a identificação; ou preto.
+- Áudio a 48 kHz: 2/4/8/16 canais, 1 kHz (ou outra frequência), -18 dBFS (EBU) / -20 dBFS (SMPTE) ou outro nível.
+  Modos: todos os canais, só esquerdo (ímpares), só direito (pares), identificação EBU (esquerdo com corte de
+  250 ms a cada 3 s) e só um canal.
+- **Enviar sinal de teste** substitui o grafismo em TODAS as saídas. NDI leva o áudio no stream; DeckLink
+  embebe-o no SDI (a placa usa 2, 8 ou 16 canais — o resto vai em silêncio).
+- *Ouvir na placa de som* toca os canais 1 e 2 na placa escolhida na configuração.
+- O nome do veículo é o mesmo do painel **Produção** (identificação para a continuidade).
+
+A testar em hardware: áudio DeckLink embebido e receção do áudio NDI num recetor (Studio Monitor / vMix).

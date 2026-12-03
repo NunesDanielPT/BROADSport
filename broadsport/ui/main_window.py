@@ -161,7 +161,26 @@ class MainWindow(QMainWindow):
         page = HomePage()
         page.sport_chosen.connect(self.open_sport)
         page.open_settings.connect(lambda: self.show_setup(first_run=False))
+        page.open_tests.connect(self.show_tests)
         self._set_page(page)
+
+    def show_tests(self):
+        """Aba Testes sem abrir nenhum desporto (ex.: antes do jogo, para a continuidade)."""
+        from .tests_page import TestsPage
+
+        self._close_workspace()
+        container = QWidget()
+        container.setObjectName("Page")
+        lay = QVBoxLayout(container)
+        lay.setContentsMargins(8, 6, 8, 6)
+        bar = QHBoxLayout()
+        bar.addWidget(button("◀ Desportos", self.show_home))
+        bar.addWidget(label("Testes de sinal", "H2"))
+        bar.addStretch()
+        lay.addLayout(bar)
+        self.tests_page = TestsPage(self.engine)
+        lay.addWidget(self.tests_page, 1)
+        self._set_page(container)
 
     def open_sport(self, sport_id: str):
         sport = get_sport(sport_id)
@@ -185,13 +204,26 @@ class MainWindow(QMainWindow):
         bar.addStretch()
         bar.addWidget(button("TIRAR TUDO DO AR (Esc)", self.engine.overlays.clear_all, "Danger"))
         lay.addLayout(bar)
-        lay.addWidget(ws, 1)
+        # cada desporto tem o seu separador + o separador "Testes" (barras e mil ciclos), comum a todos
+        from PySide6.QtWidgets import QTabWidget
+
+        from .tests_page import TestsPage
+
+        tabs = QTabWidget()
+        tabs.addTab(ws, f"{sport.info.icon}  {sport.info.name}")
+        self.tests_page = TestsPage(self.engine)
+        tabs.addTab(self.tests_page, "Testes")
+        lay.addWidget(tabs, 1)
         self.workspace = ws
         self._set_page(container)
         self.settings.last_sport = sport_id
         save_settings(self.settings)
 
     def _close_workspace(self):
+        tp = getattr(self, "tests_page", None)
+        if tp is not None:
+            tp.shutdown()
+            self.tests_page = None
         if self.workspace is not None:
             close = getattr(self.workspace, "shutdown", None)
             if close:
@@ -216,6 +248,8 @@ class MainWindow(QMainWindow):
 
     def _update_status(self):
         parts = [f"{k}: {v}" for k, v in self.engine.status.items()]
+        if self.engine.test_signal is not None:
+            parts.insert(0, "● SINAL DE TESTE NO AR")
         parts.append(f"saída {self.engine.output_fps:.1f} fps")
         self.status.showMessage("   |   ".join(parts))
 

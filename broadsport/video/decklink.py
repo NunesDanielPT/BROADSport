@@ -41,6 +41,10 @@ BMD_FORMAT_8BIT_YUV = int.from_bytes(b"2vuy", "big")
 BMD_FORMAT_8BIT_BGRA = int.from_bytes(b"BGRA", "big")
 BMD_VIDEO_INPUT_ENABLE_FORMAT_DETECTION = 1
 BMD_BUFFER_ACCESS_WRITE = 2
+BMD_AUDIO_48K = 48000
+BMD_AUDIO_32BIT = 32
+BMD_AUDIO_CONTINUOUS = 0
+VALID_AUDIO_CHANNELS = (2, 8, 16, 32, 64)
 
 
 # ---------------------------------------------------------------------------
@@ -192,6 +196,7 @@ class DeckLinkOutput(VideoOutput):
         self.keying = keying
         self._out = None
         self._keyer = None
+        self._audio_channels = 0
 
     def open(self) -> None:
         def work():
@@ -227,8 +232,40 @@ class DeckLinkOutput(VideoOutput):
 
         _com().call(work, timeout=2.0)
 
+    def send_audio(self, planar: np.ndarray, sample_rate: int = 48000) -> None:
+        """Áudio embebido no SDI (32 bits, 48 kHz). A placa só aceita 2, 8, 16… canais: completa com silêncio."""
+        if self._out is None or planar.size == 0:
+            return
+        ch, n = planar.shape
+        want = next((c for c in VALID_AUDIO_CHANNELS if c >= ch), 16)
+        if want != ch:
+            pad = np.zeros((want, n), np.float32)
+            pad[: min(ch, want)] = planar[:want]
+            planar = pad
+        interleaved = np.ascontiguousarray(
+            (np.clip(planar.T, -1, 1) * 2147483647).astype(np.int32))   # [amostra][canal]
+
+        def work():
+            if self._audio_channels != want:
+                if self._audio_channels:
+                    self._out.DisableAudioOutput()
+                self._out.EnableAudioOutput(BMD_AUDIO_48K, BMD_AUDIO_32BIT, want, BMD_AUDIO_CONTINUOUS)
+                self._audio_channels = want
+            self._out.WriteAudioSamplesSync(interleaved.ctypes.data, n)
+
+        try:
+            _com().call(work, timeout=1.0)
+        except Exception:
+            log.exception("Áudio DeckLink")
+
     def close(self) -> None:
         def work():
+            if self._audio_channels:
+                try:
+                    self._out.DisableAudioOutput()
+                except Exception:
+                    pass
+                self._audio_channels = 0
             if self._keyer is not None:
                 try:
                     self._keyer.Disable()

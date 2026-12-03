@@ -13,6 +13,7 @@ from .widgets import Card, button, label
 class HomePage(QWidget):
     sport_chosen = Signal(str)
     open_settings = Signal()
+    open_tests = Signal()
 
     def __init__(self):
         super().__init__()
@@ -25,6 +26,7 @@ class HomePage(QWidget):
         title.addWidget(label("Escolha o desporto para começar", "Muted"))
         top.addLayout(title)
         top.addStretch()
+        top.addWidget(button("Testes de sinal (barras + 1 kHz)", self.open_tests.emit))
         top.addWidget(button("⚙  Hardware e definições", self.open_settings.emit))
         lay.addLayout(top)
 

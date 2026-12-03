@@ -52,6 +52,12 @@ class NDIlib_send_create_t(C.Structure):
                 ("clock_audio", C.c_bool)]
 
 
+class NDIlib_audio_frame_v2_t(C.Structure):
+    _fields_ = [("sample_rate", C.c_int), ("no_channels", C.c_int), ("no_samples", C.c_int),
+                ("timecode", C.c_int64), ("p_data", C.POINTER(C.c_float)), ("channel_stride_in_bytes", C.c_int),
+                ("p_metadata", C.c_char_p), ("timestamp", C.c_int64)]
+
+
 class NDIlib_video_frame_v2_t(C.Structure):
     _fields_ = [("xres", C.c_int), ("yres", C.c_int), ("FourCC", C.c_int), ("frame_rate_N", C.c_int),
                 ("frame_rate_D", C.c_int), ("picture_aspect_ratio", C.c_float), ("frame_format_type", C.c_int),
@@ -109,6 +115,7 @@ def load() -> C.CDLL:
     lib.NDIlib_send_create.argtypes = [C.POINTER(NDIlib_send_create_t)]
     lib.NDIlib_send_destroy.argtypes = [C.c_void_p]
     lib.NDIlib_send_send_video_v2.argtypes = [C.c_void_p, C.POINTER(NDIlib_video_frame_v2_t)]
+    lib.NDIlib_send_send_audio_v2.argtypes = [C.c_void_p, C.POINTER(NDIlib_audio_frame_v2_t)]
     if not lib.NDIlib_initialize():
         raise RuntimeError("O NDI não arrancou (CPU sem suporte?).")
     _lib = lib
@@ -207,6 +214,16 @@ class NdiOutput(VideoOutput):
             frame.ctypes.data_as(C.POINTER(C.c_uint8)), w * 4, None, 0)
         load().NDIlib_send_send_video_v2(self._send, C.byref(vf))
         self._keep = frame
+
+    def send_audio(self, planar: np.ndarray, sample_rate: int = 48000) -> None:
+        if not self._send or planar.size == 0:
+            return
+        data = np.ascontiguousarray(planar, dtype=np.float32)
+        ch, n = data.shape
+        af = NDIlib_audio_frame_v2_t(sample_rate, ch, n, TIMECODE_SYNTHESIZE,
+                                     data.ctypes.data_as(C.POINTER(C.c_float)), n * 4, None, 0)
+        load().NDIlib_send_send_audio_v2(self._send, C.byref(af))
+        self._keep_audio = data
 
     def close(self) -> None:
         if self._send:
