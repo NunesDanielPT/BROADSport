@@ -22,6 +22,7 @@ Núcleo comum a todo o programa: definições, pastas, base de dados genérica, 
 | `database.py` | Base de dados por desporto (SQLite) com exportar/importar. |
 | `i18n.py` | Traduções simples. Os textos estão em broadsport/locales/<lingua>.json. |
 | `paths.py` | Onde o BROADSport guarda as coisas. |
+| `performance.py` | Desempenho no Windows: prioridade do processo e que placa gráfica o BROADSport usa. |
 | `settings.py` | Definições globais do BROADSport (guardadas em settings.json na pasta de dados). |
 | `sports.py` | Registo de desportos. |
 | `updates.py` | Atualizações a partir das Releases do GitHub. |

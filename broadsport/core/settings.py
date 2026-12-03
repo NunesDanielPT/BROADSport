@@ -24,11 +24,14 @@ VIDEO_DECKLINK = "decklink"
 VIDEO_FILE = "file"          # ficheiro de vídeo (para testes / ensaios sem hardware)
 VIDEO_TEST = "test"          # padrão de teste gerado
 
-# Modos de saída
-OUT_KEY_ALPHA = "alpha"          # NDI: só grafismo com canal alfa (fill+key no mesmo stream)
-OUT_PROGRAM = "program"          # grafismo já composto sobre o vídeo de entrada
-OUT_DECKLINK_EXTERNAL_KEY = "external_key"  # DeckLink: fill numa saída SDI e key noutra
-OUT_DECKLINK_INTERNAL_KEY = "internal_key"  # DeckLink: o keyer da placa compõe sobre a entrada
+# Modos de saída — SÓ grafismo: o vídeo da entrada nunca volta à régie (é só para o operador ver).
+OUT_KEY_ALPHA = "alpha"          # NDI: grafismo com canal alfa (fill+key no mesmo sinal)
+OUT_DECKLINK_EXTERNAL_KEY = "external_key"  # DeckLink com keyer: FILL numa SDI e KEY na SDI do lado (par)
+OUT_FILL = "fill"                # só o FILL (cores do grafismo sobre preto) — para usar com outra saída em KEY
+OUT_KEY = "key"                  # só o KEY (alfa em tons de cinzento: branco = grafismo) — par da saída FILL
+# antigos (0.1.10 e anteriores): convertidos ao ler as definições, nunca usados
+OUT_PROGRAM = "program"
+OUT_DECKLINK_INTERNAL_KEY = "internal_key"
 
 
 @dataclass
@@ -72,10 +75,18 @@ class NetworkSettings:
 @dataclass
 class TrackingSettings:
     enabled: bool = False
-    model_file: str = "yolo11n.onnx"
+    model_file: str = ""             # vazio = YOLOX que vem com o programa; ou o nome de um .onnx em modelos/
     use_gpu: bool = True             # DirectML (Windows) ou CUDA, se disponível
+    gpu_device: int = 0              # qual placa gráfica (0 = a primeira que o Windows lista)
     every_n_frames: int = 2          # analisar 1 em cada N frames (poupa CPU/GPU)
     confidence: float = 0.35
+
+
+@dataclass
+class PerformanceSettings:
+    """Definições ▸ Desempenho."""
+    priority: str = "high"           # normal | above_normal | high  (prioridade do processo no Windows)
+    gpu_preference: str = "high_performance"   # auto | high_performance | power_saving (Windows: qual GPU usar)
 
 
 @dataclass
@@ -125,6 +136,7 @@ class AppSettings:
     audio: AudioSettings = field(default_factory=AudioSettings)
     network: NetworkSettings = field(default_factory=NetworkSettings)
     tracking: TrackingSettings = field(default_factory=TrackingSettings)
+    performance: PerformanceSettings = field(default_factory=PerformanceSettings)
     multiview: MultiviewSettings = field(default_factory=MultiviewSettings)
     production: ProductionSettings = field(default_factory=ProductionSettings)
     test_signal: dict = field(default_factory=dict)   # última configuração da aba Testes
@@ -171,7 +183,12 @@ def load_settings(path: Path | None = None) -> AppSettings:
     if not path.exists():
         return AppSettings()
     try:
-        return _from_dict(AppSettings, json.loads(path.read_text(encoding="utf-8")))
+        s = _from_dict(AppSettings, json.loads(path.read_text(encoding="utf-8")))
+        for o in s.outputs:   # nunca mandar o vídeo de entrada para a régie
+            if o.mode in (OUT_PROGRAM, OUT_DECKLINK_INTERNAL_KEY) or o.mode not in (
+                    OUT_KEY_ALPHA, OUT_DECKLINK_EXTERNAL_KEY, OUT_FILL, OUT_KEY):
+                o.mode = OUT_DECKLINK_EXTERNAL_KEY if o.kind == VIDEO_DECKLINK else OUT_KEY_ALPHA
+        return s
     except Exception:  # ficheiro estragado: não deixar o programa morrer por isso
         log.exception("Definições inválidas em %s — a usar valores por defeito", path)
         backup = path.with_suffix(".json.bak")

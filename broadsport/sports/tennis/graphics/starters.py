@@ -40,24 +40,65 @@ def img(id_, src, x, y, w, h, delay=0.25, keep=True, effect="fade"):
 
 
 # ---------------------------------------------------------------------------
+MAGENTA = [[0, "#FF5A0066"], [0.05, "#FFA000B4"], [0.5, "#FFB800CC"], [0.95, "#FFA000B4"], [1, "#FF5A0066"]]
+
+
+def name_box(id_, x, y, w, h, delay=0.2):
+    ly = box(id_, x, y, w, h, fill="#FFA000B4", radius=4, a_in=_anim("wipe_center_x", delay, 0.4))
+    ly.gradient, ly.grad_start, ly.grad_end = [list(g) for g in MAGENTA], [0.0, 0.5], [1.0, 0.5]
+    ly.stroke, ly.stroke_width = "#FFE080F0", 2
+    return ly
+
+
 def pvp():
-    """Jogador A à esquerda, logótipo ao meio, jogador B à direita, com bandeiras e nacionalidades."""
-    y = 840
+    """Logótipo grande ao centro; por baixo jogador A (nome + país) · VS · jogador B."""
     return [
-        box("FUNDO", 180, y, 1560, 170),
-        box("CENTRO", 830, y - 20, 260, 210, fill=PANEL2, a_in=_anim("pop", 0.15, 0.45, "out_back")),
-        img("LOGO", "{event.logo}", 848, y - 2, 224, 174, delay=0.35, effect="scale"),
-        txt("VS", "{event.vs}", 830, y - 20, 260, 210, size=80, weight=900, color=ACCENT, align="center", delay=0.35),
-        img("BANDEIRA_A", "{player_a.flag_path}", 210, y + 53, 96, 64, effect="slide_left"),
-        txt("NOME_A", "{player_a.name}", 330, y + 26, 480, 70, size=52, fallback="JOGADOR A", effect="slide_left"),
-        txt("PAIS_A", "{player_a.country_name}", 330, y + 100, 480, 40, size=28, weight=600, color=ACCENT,
-            delay=0.3),
-        img("BANDEIRA_B", "{player_b.flag_path}", 1614, y + 53, 96, 64, effect="slide_right"),
-        txt("NOME_B", "{player_b.name}", 1110, y + 26, 480, 70, size=52, align="right", fallback="JOGADOR B",
-            effect="slide_right"),
-        txt("PAIS_B", "{player_b.country_name}", 1110, y + 100, 480, 40, size=28, weight=600, color=ACCENT,
-            align="right", delay=0.3),
+        img("LOGO", "{event.logo}", 660, 370, 600, 400, delay=0.0, effect="zoomfade"),
+        txt("TORNEIO", "{event.sem_logo}", 660, 500, 600, 140, size=90, weight=900, align="center", delay=0.0,
+            fallback=""),
+        name_box("CAIXA_A", 497, 797, 408, 83, delay=0.25),
+        txt("NOME_A", "{player_a.name}", 507, 803, 388, 44, size=32, align="center", upper=False,
+            fallback="Jogador A", delay=0.45),
+        txt("PAIS_A", "{player_a.country_name}", 497, 845, 408, 28, size=21, align="center", upper=False,
+            fallback="", delay=0.5),
+        box("CAIXA_VS", 929, 814, 77, 55, fill="#FFF4F4F4", radius=3, a_in=_anim("pop", 0.35, 0.35, "out_back")),
+        txt("VS", "VS", 929, 814, 77, 55, size=32, weight=900, color="#FF111111", align="center", delay=0.4),
+        name_box("CAIXA_B", 1032, 797, 408, 83, delay=0.25),
+        txt("NOME_B", "{player_b.name}", 1042, 803, 388, 44, size=32, align="center", upper=False,
+            fallback="Jogador B", delay=0.45),
+        txt("PAIS_B", "{player_b.country_name}", 1032, 845, 408, 28, size=21, align="center", upper=False,
+            fallback="", delay=0.5),
     ]
+
+
+def player_card():
+    """Ficha do jogador: caixa preta, barra amarela, 2 logótipos em cima, linhas rótulo/valor e rodapé."""
+    Y, W_ = "#FFFFE600", "#FFFFFFFF"
+    lay = [box("FUNDO", 87, 215, 527, 645, fill="#F20A0A0A", radius=0, a_in=_anim("wipe_up", 0, 0.45)),
+           box("BARRA", 87, 215, 22, 645, fill=Y, radius=0, a_in=_anim("wipe_down", 0.1, 0.4)),
+           img("LOGO_ESQ", "", 130, 230, 140, 60, delay=0.3),          # escolha a imagem no editor (ex.: ATP)
+           img("LOGO", "{event.logo}", 510, 228, 90, 64, delay=0.3),
+           txt("NOME", "{player.name}", 120, 300, 480, 60, size=38, align="center", upper=False,
+               fallback="Jogador", delay=0.3),
+           box("LINHA_NOME", 295, 364, 130, 3, fill=W_, radius=0, a_in=_anim("wipe_center_x", 0.4, 0.3))]
+    rows = [("PAIS", "PAÍS", "{player.country_name}"), ("IDADE", "IDADE", "{player.age}"),
+            ("NASCIDO_EM", "NASCIDO EM", "{player.birth_year}"), ("ALTURA", "ALTURA", "{player.height_cm}cm"),
+            ("PESO", "PESO", "{player.weight_kg}kg"), None,
+            ("RANKING", "RANKING ATP", "{player.ranking}"), ("PROF_DESDE", "PROFISSIONAL DESDE", "{player.turned_pro}"),
+            ("TREINADOR", "TREINADOR", "{player.coach}")]
+    y, d = 392, 0.4
+    for row in rows:
+        if row is None:
+            y += 30
+            continue
+        key, lab, val = row
+        lay += [txt(f"ROTULO_{key}", lab, 150, y, 230, 44, size=19, weight=600, color=Y, delay=d),
+                txt(key, val, 330, y, 260, 44, size=26, align="right", fallback="—", upper=False, delay=d)]
+        y += 47
+        d += 0.04
+    lay += [txt("RODAPE", "", 120, 812, 480, 28, size=14, weight=500, upper=False, delay=0.6),   # sites, redes...
+            box("LINHA_RODAPE", 120, 846, 480, 4, fill=Y, radius=0, a_in=_anim("wipe_right", 0.5, 0.3))]
+    return lay
 
 
 def matchup():
@@ -190,6 +231,7 @@ def drone():
 # id do botão -> (nome do template, função das camadas)
 STARTERS = {
     "pvp": ("Player vs Player", pvp),
+    "player_card": ("Ficha do jogador", player_card),
     "matchup": ("Apresentação do encontro", matchup),
     "player_intro": ("Apresentação do jogador", player_intro),
     "tournament_bug": ("Torneio - ronda", tournament_bug),
@@ -216,6 +258,6 @@ def create_editable(oid: str, sport: str) -> Template | None:
     name, n = f"{base} (editável)", 2
     while name in taken:
         name, n = f"{base} (editável {n})", n + 1
-    tpl = Template(name=name, sport=sport, layers=fn(), group="lower" if oid in ("pvp", "player_intro") else "")
+    tpl = Template(name=name, sport=sport, layers=fn(), group={"pvp": "center", "player_intro": "lower", "player_card": "card"}.get(oid, ""))
     tpl.save()
     return tpl

@@ -84,6 +84,9 @@ class TennisPresenter:
         pvp = self.mgr.get("pvp")
         if pvp:
             pvp.update_data(player_a=self.players[0], player_b=self.players[1], seeds=self.seeds, **self.event)
+        pc = self.mgr.get("player_card")
+        if pc:
+            pc.update_data(logo=self.event.get("logo", ""))
         hm = self.mgr.get("heatmap")
         if hm:
             hm.update_data(names=names, **self.movement)
@@ -105,6 +108,12 @@ class TennisPresenter:
         if st:
             st.update_data(rows=rows, names=self.names(), countries=self.countries(),
                            title=title or f"ESTATÍSTICAS · {set_name}")
+
+    def push_player_card(self, side: int) -> None:
+        ov = self.mgr.get("player_card")
+        if ov:
+            ov.update_data(player=self.players[side] or {"last_name": self.names()[side]},
+                           logo=self.event.get("logo", ""))
 
     def push_player_intro(self, side: int) -> None:
         ov = self.mgr.get("player_intro")
@@ -155,6 +164,7 @@ def template_context(pres: "TennisPresenter", m: TennisMatch, side: int = 0) -> 
     ctx["score"] = sc
     ctx["event"] = dict(pres.event)
     ctx["event"]["vs"] = "" if pres.event.get("logo") else "VS"     # "VS" só quando não há logótipo
+    ctx["event"]["sem_logo"] = "" if pres.event.get("logo") else pres.event.get("tournament", "")
     ctx["score"]["title"] = TennisPresenter._result_title(m)
     ctx["duration"] = pres.duration_text()
     try:

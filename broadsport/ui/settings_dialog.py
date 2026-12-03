@@ -1,6 +1,7 @@
 """Janela "Definições" (Ctrl+,) — separadores, como no MapSim.
 
-    Geral | Rede | Áudio | Entrada de vídeo | Saídas | Multiview | Atalhos | Atualizações | Novidades | Sobre
+    Geral | Rede | Áudio | Entrada de vídeo | Saídas | Multiview | Desempenho | Atalhos | Atualizações |
+    Novidades | Sobre
 
 Tamanho fixo; só o conteúdo de cada separador faz scroll. Abre por cima do que estiver
 aberto (o jogo continua no ar) e só muda alguma coisa ao carregar em "Guardar".
@@ -78,6 +79,7 @@ class SettingsDialog(QDialog):
 
         self.forms = _Forms(settings)
         tabs = self.forms.pages
+        tabs.addTab(self._scroll(self._performance(settings)), "Desempenho")
         tabs.addTab(self._scroll(self._shortcuts(shortcuts_text)), "Atalhos")
         tabs.addTab(self._scroll(self._updates()), "Atualizações")
         tabs.addTab(self._news(), "Novidades")
@@ -104,6 +106,90 @@ class SettingsDialog(QDialog):
         return sa
 
     # -- separadores próprios -----------------------------------------------------------
+    def _performance(self, settings: AppSettings) -> QWidget:
+        from PySide6.QtWidgets import QCheckBox, QComboBox
+
+        from broadsport.core import performance as perf
+
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.addWidget(label("Desempenho", "H2"))
+        f = QFormLayout()
+        self.prio = QComboBox()
+        for t, d in (("Alta (recomendado em emissão)", "high"), ("Acima do normal", "above_normal"),
+                     ("Normal", "normal")):
+            self.prio.addItem(t, d)
+        self.prio.setCurrentIndex(max(0, self.prio.findData(settings.performance.priority)))
+        f.addRow("Prioridade do programa", self.prio)
+        self.gpu_pref = QComboBox()
+        for t, d in (("Alto desempenho — placa dedicada (NVIDIA / AMD)", "high_performance"),
+                     ("Deixar o Windows decidir", "auto"), ("Poupança de energia — placa integrada", "power_saving")):
+            self.gpu_pref.addItem(t, d)
+        self.gpu_pref.setCurrentIndex(max(0, self.gpu_pref.findData(settings.performance.gpu_preference)))
+        f.addRow("Placa gráfica do programa", self.gpu_pref)
+        lay.addLayout(f)
+        lay.addWidget(label("A placa gráfica fica gravada no Windows (Definições ▸ Ecrã ▸ Gráficos) e vale a partir "
+                            "do próximo arranque.", "Muted", wrap=True))
+
+        lay.addWidget(label("Tracking dos jogadores (IA)", "H2"))
+        f = QFormLayout()
+        self.track_gpu = QCheckBox("Usar a placa gráfica (DirectML / CUDA). Desligado = só CPU (lento).")
+        self.track_gpu.setChecked(settings.tracking.use_gpu)
+        f.addRow(self.track_gpu)
+        self.track_dev = QComboBox()
+        self.track_dev.addItem(f"GPU {settings.tracking.gpu_device}", settings.tracking.gpu_device)
+        f.addRow("Placa para o tracking", self.track_dev)
+        self.track_every = QComboBox()
+        for t, d in (("Todas as imagens", 1), ("1 em cada 2 (recomendado)", 2), ("1 em cada 3", 3), ("1 em cada 5", 5)):
+            self.track_every.addItem(t, d)
+        self.track_every.setCurrentIndex(max(0, self.track_every.findData(settings.tracking.every_n_frames)))
+        f.addRow("Analisar", self.track_every)
+        lay.addLayout(f)
+        row = QHBoxLayout()
+        row.addWidget(button("Testar o detetor", self._test_detector, "Primary"))
+        self.det_result = label(f"Motores disponíveis: {', '.join(perf.onnx_engines())}", "Muted", wrap=True)
+        row.addWidget(self.det_result, 1)
+        lay.addLayout(row)
+        lay.addStretch()
+
+        from .widgets import run_async
+
+        def got(names):
+            cur = settings.tracking.gpu_device
+            self.track_dev.clear()
+            for i, n in enumerate(names or ["(placa predefinida)"]):
+                self.track_dev.addItem(f"GPU {i}: {n}", i)
+            self.track_dev.setCurrentIndex(max(0, self.track_dev.findData(cur)))
+        run_async(perf.list_gpus, got, lambda _e: None)
+        return w
+
+    def _test_detector(self):
+        import time
+
+        import numpy as np
+
+        from broadsport.tracking.detector import create_detector
+
+        from .widgets import run_async
+
+        use_gpu, dev = self.track_gpu.isChecked(), self.track_dev.currentData() or 0
+        self.det_result.setText("A testar…")
+
+        def work():
+            t = time.monotonic()
+            d = create_detector("", use_gpu, dev)
+            load = time.monotonic() - t
+            img = np.zeros((1080, 1920, 3), np.uint8)
+            d.detect(img)
+            t = time.monotonic()
+            for _ in range(5):
+                d.detect(img)
+            return d.name, load, (time.monotonic() - t) / 5
+
+        run_async(work, lambda r: self.det_result.setText(
+            f"✔ {r[0]} — carregou em {r[1]:.1f} s, {1 / max(r[2], 1e-3):.0f} análises/s"),
+            lambda e: self.det_result.setText(f"⚠ {e}"))
+
     def _shortcuts(self, text: str) -> QWidget:
         w = QWidget()
         lay = QVBoxLayout(w)
@@ -189,7 +275,13 @@ class SettingsDialog(QDialog):
 
     # -- guardar -------------------------------------------------------------------------
     def _save(self):
-        self.result_settings = self.forms.collect()
+        r = self.forms.collect()
+        r.performance.priority = self.prio.currentData()
+        r.performance.gpu_preference = self.gpu_pref.currentData()
+        r.tracking.use_gpu = self.track_gpu.isChecked()
+        r.tracking.gpu_device = self.track_dev.currentData() or 0
+        r.tracking.every_n_frames = self.track_every.currentData() or 2
+        self.result_settings = r
         self.accept()
 
 

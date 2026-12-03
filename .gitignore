@@ -7,3 +7,4 @@ overlay-previews/
 *.onnx
 .venv/
 venv/
+!models/yolox_s.onnx

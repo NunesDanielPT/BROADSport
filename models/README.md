@@ -1,9 +1,11 @@
 # Modelos de IA para o tracking
 
-O BROADSport deteta os jogadores com um modelo YOLO em formato **ONNX**.
-Coloque o ficheiro em `%APPDATA%\BROADSport\modelos\` (o nome por defeito é `yolo11n.onnx`).
+O BROADSport já traz o **`yolox_s.onnx`** (YOLOX da Megvii, licença **Apache-2.0** — pode ir dentro de
+software vendido). Corre na placa gráfica (DirectML no Windows: NVIDIA, AMD ou Intel; CUDA se existir).
+Escolha a placa em Definições ▸ Desempenho e use "Testar o detetor".
 
-Sem modelo, o programa usa um detetor básico do OpenCV (HOG) — funciona, mas falha muito.
+Para usar outro modelo, coloque o `.onnx` em `%APPDATA%\BROADSport\modelos\` e escreva o nome em
+`settings.json` (`tracking.model_file`). Sem nenhum modelo, usa o detetor HOG do OpenCV (fraco).
 
 ## Como obter o `yolo11n.onnx`
 

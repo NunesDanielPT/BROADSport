@@ -63,7 +63,7 @@ class LiveView(QWidget):
         self.cal = Calibration.load(sport_id)
         tcfg = engine.settings.tracking
         self.tracker = NetSportTracker(self.cal, lambda: self.match.player_on_near_side, tcfg.model_file,
-                                       tcfg.use_gpu, tcfg.every_n_frames, tcfg.confidence)
+                                       tcfg.use_gpu, tcfg.every_n_frames, tcfg.confidence, tcfg.gpu_device)
         engine.frame_listeners.append(self.tracker.on_frame)
 
         lay = QVBoxLayout(self)
@@ -244,6 +244,12 @@ class LiveView(QWidget):
         self.intro_b_btn = OverlayButton("Apresentação jogador B", "player_intro", self.mgr, lambda: self._intro(B))
         self.ov_buttons.append(self.intro_b_btn)
         gl.addWidget(self.intro_b_btn)
+        row_card = QHBoxLayout()
+        for side, txt in ((A, "Ficha jogador A"), (B, "Ficha jogador B")):
+            cb_ = OverlayButton(txt, "player_card", self.mgr, lambda s_=side: self.pres.push_player_card(s_))
+            self.ov_buttons.append(cb_)
+            row_card.addWidget(cb_)
+        gl.addLayout(row_card)
         add("Player vs Player", "pvp", self._matchup)
         add("Apresentação do encontro (comparação)", "matchup", self._matchup)
         srow = QHBoxLayout()
@@ -516,16 +522,13 @@ class LiveView(QWidget):
         return img
 
     def _tick(self):
+        p = self.tracker.players
+        info = self.tracker.status_text()
         if self.track_on.isChecked():
-            p = self.tracker.players
-            self.track_info.setText(
-                f"{self.tracker.detector_name or 'a carregar…'} · {self.tracker.analysis_fps:.1f} análises/s\n"
-                f"A: {p[0].distance_m:.0f} m   B: {p[1].distance_m:.0f} m"
-                + ("" if self.cal.valid else "\n⚠ campo por calibrar"))
+            info += f"\nA: {p[0].distance_m:.0f} m   B: {p[1].distance_m:.0f} m"
             if self.mgr.get("heatmap").is_on:
                 self._push_movement()
-        else:
-            self.track_info.setText("Desligado" if self.cal.valid else "Desligado · campo por calibrar")
+        self.track_info.setText(info)
         if self.mgr.get("result").is_on:
             self.pres.push_all(self.match)
 

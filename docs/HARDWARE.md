@@ -1,20 +1,24 @@
 # Hardware: NDI, DeckLink, key e tracking
 
+**Regra: sai SEMPRE só o grafismo, com transparência.** O vídeo da entrada serve só para o operador ver
+o jogo no preview (e para o tracking) — nunca volta para a mesa de realização.
+
 ## NDI
 
 - Instalar **NDI Tools** ou **NDI Runtime** (ndi.video). O BROADSport encontra a biblioteca pela
   variável `NDI_RUNTIME_DIR_V6`/`V5` que o instalador cria.
-- **Saída "só grafismo com alfa"**: o stream NDI leva o canal alfa. No vMix/OBS/Tricaster/ATEM (com
-  conversor NDI) usa-se como fonte com key/alfa.
-- **Saída "programa"**: vídeo de entrada + grafismo.
+- **Grafismo com ALFA**: o sinal NDI leva o canal alfa. No vMix/OBS/TriCaster usa-se como fonte com key.
+- Também há *Só FILL* / *Só KEY* (dois sinais NDI) para recetores que querem fill e key separados.
 - Com duas placas de rede: definir no *NDI Access Manager* qual a placa usada para NDI.
 
-## Blackmagic DeckLink
+## Blackmagic DeckLink / UltraStudio
 
 - Instalar **Blackmagic Desktop Video**.
-- **Fill + Key externo**: placas com keyer externo (ex.: DeckLink Duo 2, 4K Extreme, 8K Pro).
-  O fill sai num SDI e o key no seguinte; ligar à mesa como key (linear/DSK).
-- **Keyer interno**: a placa mistura o grafismo sobre o vídeo que entra nela e envia o resultado.
+- **FILL + KEY pelo keyer da placa**: placas com keyer (ex.: DeckLink Duo 2, Quad 2, 4K Extreme, 8K Pro).
+  O fill sai num SDI e o key no SDI do lado; ligar à mesa como key linear (DSK).
+- **Placas / UltraStudio (USB, Thunderbolt) sem keyer**: duas saídas — uma em *Só FILL*, outra em *Só KEY*
+  (botão *Par FILL + KEY* em Definições ▸ Saídas). O FILL vai pré-multiplicado sobre preto e o KEY é o alfa
+  em tons de cinzento: na mesa, key linear com "pré-multiplicado" ligado.
 - O formato da saída (ex.: 1080i50) tem de ser igual ao da régie.
 
 ## Lista de testes com hardware (por fazer)
@@ -22,20 +26,29 @@
 - [ ] Entrada NDI: ver o vídeo no preview
 - [ ] Saída NDI com alfa num recetor (vMix/OBS/Studio Monitor) — verificar transparência
 - [ ] Entrada DeckLink 1080i50 e deteção automática de formato
-- [ ] Saída DeckLink programa
-- [ ] DeckLink fill+key externo numa ATEM — verificar se o fill deve ser pré-multiplicado
-      (se as bordas aparecerem escuras ou claras, trocar `premultiplied` em `engine.py`)
-- [ ] Keyer interno
+- [ ] DeckLink fill+key pelo keyer numa ATEM — bordas sem halo
+- [ ] Par Só FILL + Só KEY numa UltraStudio / DeckLink sem keyer
 - [ ] Tracking com o plano geral de um jogo real (`Ficheiro de vídeo` serve para ensaiar)
 
 Se algo falhar, o log está em `%APPDATA%\BROADSport\logs\broadsport.log`.
 
+## Desempenho e placa gráfica
+
+Definições ▸ **Desempenho**:
+- *Prioridade do programa*: Alta (recomendado em emissão).
+- *Placa gráfica do programa*: Alto desempenho = placa dedicada (NVIDIA). Grava a mesma preferência que
+  Definições do Windows ▸ Ecrã ▸ Gráficos; vale no próximo arranque.
+- *Placa para o tracking* e **Testar o detetor**: mostra se está a correr na GPU (DirectML) ou no CPU e
+  quantas análises por segundo consegue.
+
 ## Tracking (IA)
 
-- Modelo YOLO ONNX em `%APPDATA%\BROADSport\modelos\` (ver `models/README.md`).
+- Vem com o modelo **YOLOX-S** (Apache-2.0) — não é preciso instalar nada. Outros modelos: `models/README.md`.
 - No Windows corre na placa gráfica via DirectML (NVIDIA/AMD/Intel). A RTX 5060 Ti ou a RTX 4060
   chegam bem para analisar 12–25 imagens/s.
-- Definições em `settings.json` → `tracking` (modelo, GPU, analisar 1 em cada N frames, confiança).
+- O painel de tracking no LIVE diz o que se passa: a carregar, sem imagem da entrada, campo por calibrar,
+  erro, ou quantas análises/s e quantas pessoas vê.
+- Calibração: Preparação ▸ Tracking.
 
 ## Testes de sinal (barras + mil ciclos)
 

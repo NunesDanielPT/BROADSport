@@ -12,8 +12,8 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLineEdit,
                                QListWidget, QListWidgetItem, QStackedWidget, QVBoxLayout, QWidget)
 
-from broadsport.core.settings import (AppSettings, OUT_DECKLINK_EXTERNAL_KEY, OUT_DECKLINK_INTERNAL_KEY,
-                                      OUT_KEY_ALPHA, OUT_PROGRAM, VIDEO_DECKLINK, VIDEO_FILE, VIDEO_NDI, VIDEO_NONE,
+from broadsport.core.settings import (AppSettings, OUT_DECKLINK_EXTERNAL_KEY, OUT_FILL, OUT_KEY,
+                                      OUT_KEY_ALPHA, VIDEO_DECKLINK, VIDEO_FILE, VIDEO_NDI, VIDEO_NONE,
                                       VIDEO_TEST, VideoOutputSettings)
 from broadsport.overlays.theme import available_themes
 from broadsport.video import devices
@@ -40,7 +40,7 @@ def _modes_combo(current: str) -> QComboBox:
 
 
 class OutputEditor(QGroupBox):
-    """Uma saída (NDI ou DeckLink) e o modo: só grafismo com key, ou programa."""
+    """Uma saída (NDI ou DeckLink). Sai SEMPRE só o grafismo: com alfa, fill+key, ou só FILL / só KEY."""
 
     def __init__(self, cfg: VideoOutputSettings, index: int, decklinks: list[dict], on_remove):
         super().__init__(f"Saída {index + 1}")
@@ -76,11 +76,13 @@ class OutputEditor(QGroupBox):
         cur = self.mode.currentData() or self.cfg.mode
         self.mode.clear()
         if ndi:
-            opts = [("Só grafismo com alfa (key no recetor)", OUT_KEY_ALPHA), ("Programa (vídeo + grafismo)", OUT_PROGRAM)]
+            opts = [("Grafismo com ALFA (fill + key no mesmo sinal NDI)", OUT_KEY_ALPHA),
+                    ("Só FILL (par de outra saída em KEY)", OUT_FILL),
+                    ("Só KEY (par de outra saída em FILL)", OUT_KEY)]
         else:
-            opts = [("Fill + Key externo (2 saídas SDI)", OUT_DECKLINK_EXTERNAL_KEY),
-                    ("Keyer interno da placa (sobre a entrada)", OUT_DECKLINK_INTERNAL_KEY),
-                    ("Programa (vídeo + grafismo)", OUT_PROGRAM)]
+            opts = [("FILL + KEY pelo keyer da placa (fill na SDI 1, key na SDI 2)", OUT_DECKLINK_EXTERNAL_KEY),
+                    ("Só FILL — placas/USB sem keyer (outra saída em KEY)", OUT_FILL),
+                    ("Só KEY — placas/USB sem keyer (outra saída em FILL)", OUT_KEY)]
         for t, d in opts:
             self.mode.addItem(t, d)
         i = self.mode.findData(cur)
@@ -248,11 +250,20 @@ class SetupWizard(QWidget):
 
         # Saídas
         _, lay = self._page("Saídas",
-                            "Por onde sai o grafismo. 'Só grafismo' envia fill+key para a mesa de mistura fazer o "
-                            "key (DSK). 'Programa' envia o vídeo já com o grafismo por cima.")
+                            "Sai SEMPRE só o grafismo, com transparência, para a mesa de realização fazer o key "
+                            "(DSK). O vídeo da entrada é só para ver no preview — nunca volta para a régie.\n"
+                            "• DeckLink com keyer (ex.: DeckLink Duo/Quad, 4K Extreme): 'FILL + KEY pelo keyer' — "
+                            "a placa tira o fill numa SDI e o key na SDI do lado.\n"
+                            "• Placas ou UltraStudio (USB/Thunderbolt) sem keyer: duas saídas — uma em 'Só FILL' "
+                            "e outra em 'Só KEY' (botão 'Par FILL + KEY').\n"
+                            "• NDI: alfa no próprio sinal (vMix, OBS, TriCaster leem o alfa).")
         self.out_box = QVBoxLayout()
         lay.addLayout(self.out_box)
-        lay.addWidget(button("+ Acrescentar saída", self._add_output))
+        row = QHBoxLayout()
+        row.addWidget(button("+ Acrescentar saída", self._add_output))
+        row.addWidget(button("+ Par FILL + KEY (2 saídas DeckLink)", self._add_fill_key_pair))
+        row.addStretch()
+        lay.addLayout(row)
         lay.addStretch()
         self.out_editors: list[OutputEditor] = []
         self.out_cfgs = [copy.deepcopy(o) for o in self.s.outputs] or [VideoOutputSettings()]
@@ -368,8 +379,20 @@ class SetupWizard(QWidget):
             self.out_editors.append(ed)
 
     def _add_output(self):
-        self.out_cfgs = [e.result() for e in self.out_editors] + [VideoOutputSettings(ndi_name="BROADSport Programa",
-                                                                                      mode=OUT_PROGRAM)]
+        self.out_cfgs = [e.result() for e in self.out_editors] + [VideoOutputSettings(ndi_name="BROADSport Overlay 2")]
+        for e in self.out_editors:
+            e.setParent(None)
+        self.out_editors = []
+        self._rebuild_outputs()
+
+    def _add_fill_key_pair(self):
+        """Duas saídas DeckLink: a 1.ª placa/porta em FILL e a seguinte em KEY (mesmo formato)."""
+        cfgs = [e.result() for e in self.out_editors]
+        dev = 0
+        fmt = cfgs[0].decklink_mode if cfgs else "1080i50"
+        cfgs += [VideoOutputSettings(kind=VIDEO_DECKLINK, mode=OUT_FILL, decklink_device=dev, decklink_mode=fmt),
+                 VideoOutputSettings(kind=VIDEO_DECKLINK, mode=OUT_KEY, decklink_device=dev + 1, decklink_mode=fmt)]
+        self.out_cfgs = cfgs
         for e in self.out_editors:
             e.setParent(None)
         self.out_editors = []

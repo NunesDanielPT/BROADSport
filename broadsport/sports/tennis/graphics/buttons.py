@@ -20,6 +20,7 @@ BUTTONS: list[tuple[str, str]] = [
     ("scorebug", "Marcador"),
     ("tournament_bug", "Torneio / ronda"),
     ("player_intro", "Apresentação do jogador (A e B)"),
+    ("player_card", "Ficha do jogador (A e B)"),
     ("pvp", "Player vs Player"),
     ("matchup", "Apresentação do encontro (comparação)"),
     ("stats", "Estatísticas"),

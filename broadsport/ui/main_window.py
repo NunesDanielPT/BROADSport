@@ -178,6 +178,9 @@ class MainWindow(QMainWindow):
         self.settings = s
         self.engine.settings = s
         save_settings(s)
+        from broadsport.core.performance import apply_all
+
+        apply_all(s)
         try:
             self.engine.restart(s)
         except Exception as exc:

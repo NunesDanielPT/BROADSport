@@ -27,7 +27,6 @@ from broadsport.overlays.base import Overlay
 from broadsport.overlays.draw import logo as draw_logo
 from broadsport.overlays.draw import (ALIGN_C, ALIGN_L, ALIGN_R, comparison_bar, country_chip, fit_font, panel,
                                       photo, serve_dot, text, text_width)
-from broadsport.overlays.draw import draw_flag, flag_path
 from broadsport.overlays.theme import Theme
 
 W = QFont.Weight
@@ -297,49 +296,94 @@ class MatchupCard(Overlay):
             cy += rh
 
 
+def _magenta_box(p: QPainter, r: QRectF, s: float) -> None:
+    """Caixa com gradiente (escura nas pontas, viva ao meio) e contorno claro — estilo do P vs P."""
+    from PySide6.QtGui import QBrush, QLinearGradient
+
+    g = QLinearGradient(r.topLeft(), r.topRight())
+    for pos, col in ((0, "#5A0066"), (0.05, "#A000B4"), (0.5, "#B800CC"), (0.95, "#A000B4"), (1, "#5A0066")):
+        g.setColorAt(pos, QColor(col))
+    p.save()
+    p.setPen(QPen(QColor("#E080F0"), max(1.0, 2 * s)))
+    p.setBrush(QBrush(g))
+    p.drawRoundedRect(r, 4 * s, 4 * s)
+    p.restore()
+
+
 class PlayerVsPlayer(Overlay):
-    """Barra em baixo: jogador A à esquerda, logótipo do evento ao meio, jogador B à direita,
-    cada um com bandeira e nacionalidade. Sem logótipo aparece "VS"."""
+    """Logótipo do evento grande ao centro; por baixo o jogador A (nome + país), "VS" e o jogador B.
+    Sem logótipo aparece o nome do torneio. Versão editável: Preparação ▸ Grafismos ▸ Editar."""
 
     id = "pvp"
     name = "Player vs Player"
     layer = 30
-    group = "lower"
+    group = "center"
 
     def draw(self, p, w, h, t, s):
         from ..data.countries import country_name
 
         d = self.data
-        bw, bh = 1560 * s, 170 * s
-        r = QRectF((w - bw) / 2, h - bh - 70 * s, bw, bh)
-        panel(p, r, t.color("panel"), 10 * s)
-        mid = 260 * s
-        centre = QRectF(r.center().x() - mid / 2, r.top() - 20 * s, mid, bh + 40 * s)
-        panel(p, centre, t.color("primary_light"), 10 * s)
-        if not draw_logo(p, centre.adjusted(18 * s, 18 * s, -18 * s, -18 * s), d.get("logo")):
-            text(p, centre, "VS", t.font(64 * s, W.Black), t.color("accent"), ALIGN_C)
-        side_w = (bw - mid) / 2 - 40 * s
-        fw, fh = 96 * s, 64 * s
-        for side, pl in ((0, d.get("player_a") or {}), (1, d.get("player_b") or {})):
-            name = f"{pl.get('first_name', '')} {pl.get('last_name', '')}".strip().upper() or ("JOGADOR A", "JOGADOR B")[side]
-            nat = (country_name(pl.get("country_code"), pl.get("nationality")) or pl.get("country_code") or "").upper()
-            seed = (d.get("seeds") or ["", ""])[side]
-            if side == 0:
-                flag = QRectF(r.left() + 30 * s, r.center().y() - fh / 2, fw, fh)
-                tx = QRectF(flag.right() + 24 * s, r.top() + 26 * s, side_w - fw - 30 * s, 70 * s)
-                align = ALIGN_L
-            else:
-                flag = QRectF(r.right() - 30 * s - fw, r.center().y() - fh / 2, fw, fh)
-                tx = QRectF(r.right() - 30 * s - fw - 24 * s - (side_w - fw - 30 * s), r.top() + 26 * s,
-                            side_w - fw - 30 * s, 70 * s)
-                align = ALIGN_R
-            fp = flag_path(pl.get("country_code", ""))
-            if not (fp and draw_flag(p, flag, fp, 4 * s)):
-                country_chip(p, flag, pl.get("country_code", ""), t)
-            label = f"[{seed}] {name}" if seed and side == 1 else (f"{name} [{seed}]" if seed else name)
-            text(p, tx, label, fit_font(t, label, tx.width(), 52 * s, W.Bold), t.color("text"), align)
-            text(p, QRectF(tx.left(), tx.bottom() + 4 * s, tx.width(), 40 * s), nat,
-                 t.font(28 * s, W.DemiBold), t.color("accent"), align)
+        logo_r = QRectF(660 * s, 370 * s, 600 * s, 400 * s)
+        if not draw_logo(p, logo_r, d.get("logo")):
+            title = (d.get("tournament") or "").upper()
+            if title:
+                text(p, logo_r, title, fit_font(t, title, logo_r.width(), 90 * s, W.Black), QColor("#FFFFFF"), ALIGN_C)
+        white = QColor("#FFFFFF")
+        for side, x in ((0, 497), (1, 1032)):
+            pl = d.get("player_a" if side == 0 else "player_b") or {}
+            r = QRectF(x * s, 797 * s, 408 * s, 83 * s)
+            _magenta_box(p, r, s)
+            name = f"{pl.get('first_name', '')} {pl.get('last_name', '')}".strip() or ("Jogador A", "Jogador B")[side]
+            nat = country_name(pl.get("country_code"), pl.get("nationality")) or pl.get("country_code") or ""
+            text(p, QRectF(r.left() + 10 * s, r.top() + 6 * s, r.width() - 20 * s, 44 * s), name,
+                 fit_font(t, name, r.width() - 20 * s, 32 * s, W.Bold), white, ALIGN_C)
+            text(p, QRectF(r.left(), r.top() + 48 * s, r.width(), 28 * s), nat, t.font(21 * s, W.Bold), white,
+                 ALIGN_C)
+        vs = QRectF(929 * s, 814 * s, 77 * s, 55 * s)
+        panel(p, vs, QColor("#F4F4F4"), 3 * s)
+        text(p, vs, "VS", t.font(32 * s, W.Black), QColor("#111111"), ALIGN_C)
+
+
+class PlayerCard(Overlay):
+    """Ficha do jogador (estilo "player stats"): caixa preta com barra amarela, nome ao centro e linhas
+    PAÍS / IDADE / NASCIDO EM / ALTURA / PESO / RANKING ATP / PROFISSIONAL DESDE / TREINADOR.
+    Versão editável (logótipos, rodapé, cores...): Preparação ▸ Grafismos ▸ Editar."""
+
+    id = "player_card"
+    name = "Ficha do jogador"
+    layer = 30
+    group = "card"
+
+    def draw(self, p, w, h, t, s):
+        from ..data.countries import country_name
+        from ..data.database import age_from
+
+        pl = self.data.get("player") or {}
+        yellow, white = QColor("#FFE600"), QColor("#FFFFFF")
+        r = QRectF(87 * s, 215 * s, 527 * s, 645 * s)
+        panel(p, r, QColor(10, 10, 10, 242))
+        panel(p, QRectF(r.left(), r.top(), 22 * s, r.height()), yellow)
+        draw_logo(p, QRectF(510 * s, 228 * s, 90 * s, 64 * s), self.data.get("logo"))
+        name = f"{pl.get('first_name', '')} {pl.get('last_name', '')}".strip() or "Jogador"
+        text(p, QRectF(120 * s, 300 * s, 480 * s, 60 * s), name, fit_font(t, name, 460 * s, 38 * s, W.Bold),
+             white, ALIGN_C)
+        panel(p, QRectF(295 * s, 364 * s, 130 * s, 3 * s), white)
+        rows = [("PAÍS", country_name(pl.get("country_code"), pl.get("nationality"))),
+                ("IDADE", age_from(pl.get("birth_date"))), ("NASCIDO EM", (pl.get("birth_date") or "")[:4]),
+                ("ALTURA", pl.get("height_cm") and f"{int(pl['height_cm'])}cm"),
+                ("PESO", pl.get("weight_kg") and f"{int(pl['weight_kg'])}kg"), None,
+                ("RANKING ATP", pl.get("ranking")), ("PROFISSIONAL DESDE", pl.get("turned_pro")),
+                ("TREINADOR", pl.get("coach"))]
+        y = 392 * s
+        for row in rows:
+            if row is None:
+                y += 30 * s
+                continue
+            lab, val = row
+            text(p, QRectF(150 * s, y, 270 * s, 44 * s), lab, t.font(19 * s, W.DemiBold), yellow, ALIGN_L)
+            text(p, QRectF(330 * s, y, 260 * s, 44 * s), str(val or "—"), t.font(26 * s, W.Bold), white, ALIGN_R)
+            y += 47 * s
+        panel(p, QRectF(120 * s, 846 * s, 480 * s, 4 * s), yellow)
 
 
 # ---------------------------------------------------------------------------
@@ -596,5 +640,6 @@ class ServeSpeed(Overlay):
              t.font(34 * s, W.Bold), t.color("text"))
 
 
-ALL_OVERLAYS = [TennisScorebug, TennisHighlightBanner, TournamentBug, PlayerIntro, MatchupCard, PlayerVsPlayer, StatsTable,
+ALL_OVERLAYS = [TennisScorebug, TennisHighlightBanner, TournamentBug, PlayerIntro, PlayerCard, MatchupCard,
+                PlayerVsPlayer, StatsTable,
                 CourtHeatmap, ResultCard, MessageBanner, ServeSpeed]

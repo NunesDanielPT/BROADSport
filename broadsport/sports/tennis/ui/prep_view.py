@@ -25,7 +25,7 @@ from ..data.database import TennisDatabase, player_short
 from ..engine.scoring import TennisMatch
 from ..graphics import buttons as gbtn
 from ..graphics.buttons import BUTTONS, assign
-from ..graphics.starters import STARTERS, create_editable
+from ..graphics.starters import create_editable
 from ..graphics.presenter import TennisPresenter, template_context
 from .database_tab import DatabaseTab
 from .match_setup import MatchSetupForm

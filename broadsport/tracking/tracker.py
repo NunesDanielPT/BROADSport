@@ -46,8 +46,12 @@ class PlayerTrack:
 
 class NetSportTracker:
     def __init__(self, calibration: Calibration, side_of_near: Callable[[], int],
-                 model_file: str = "yolo11n.onnx", use_gpu: bool = True, every_n: int = 2, conf: float = 0.35):
+                 model_file: str = "", use_gpu: bool = True, every_n: int = 2, conf: float = 0.35,
+                 device_id: int = 0):
         self.cal = calibration
+        self.device_id = device_id
+        self.error = ""            # último problema (aparece no painel de tracking)
+        self.frames_in = 0         # imagens recebidas da entrada desde que o tracking foi ligado
         self.side_of_near = side_of_near
         self.model_file, self.use_gpu = model_file, use_gpu
         self.every_n, self.conf = max(1, every_n), conf
@@ -71,11 +75,28 @@ class NetSportTracker:
     def on_frame(self, frame: VideoFrame) -> None:
         """Chamado pela entrada de vídeo: guarda e acorda a thread de análise (não bloqueia)."""
         self._n += 1
+        if self.enabled:
+            self.frames_in += 1
         if not self.enabled or self._n % self.every_n:
             return
         with self._lock:
             self._latest = frame
         self._evt.set()
+
+    def status_text(self) -> str:
+        """Linha de estado para o operador: diz porque é que não está a analisar, se não estiver."""
+        if not self.enabled:
+            return "Desligado" if self.cal.valid else "Desligado · campo por calibrar (Preparação ▸ Tracking)"
+        if not self.cal.valid:
+            return "⚠ Campo por calibrar (Preparação ▸ Tracking)"
+        if not self.detector_name:
+            return "A carregar o detetor de jogadores…"
+        if self.frames_in == 0:
+            return f"{self.detector_name} · ⚠ sem imagem da entrada (verifique Definições ▸ Entrada de vídeo)"
+        if self.paused:
+            return f"{self.detector_name} · em pausa"
+        txt = f"{self.detector_name} · {self.analysis_fps:.1f} análises/s · {len(self.last_detections)} pessoas"
+        return txt + (f"\n⚠ {self.error}" if self.error else "")
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -98,7 +119,13 @@ class NetSportTracker:
 
     def _loop(self) -> None:
         if self.detector is None:
-            self.detector = create_detector(self.model_file, self.use_gpu)
+            try:
+                self.detector = create_detector(self.model_file, self.use_gpu, self.device_id)
+            except Exception as exc:      # nunca deixar a thread morrer calada
+                log.exception("Detetor")
+                self.error = f"detetor: {exc}"
+                from .detector import HogDetector
+                self.detector = HogDetector()
             self.detector_name = getattr(self.detector, "name", "detetor")
         n, t0 = 0, time.monotonic()
         while not self._stop.is_set():
@@ -110,8 +137,10 @@ class NetSportTracker:
                 continue
             try:
                 self.process(frame)
-            except Exception:
+                self.error = ""
+            except Exception as exc:
                 log.exception("Tracking")
+                self.error = str(exc)
             n += 1
             if n >= 10:
                 now = time.monotonic()

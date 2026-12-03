@@ -2,8 +2,10 @@
 
     entrada (NDI/DeckLink/ficheiro) ──► último frame ──► tracking (opcional)
                                              │
-    OverlayManager (grafismo com alfa) ──────┼──► saída "só grafismo" (fill+key / NDI com alfa)
-                                             └──► saída "programa" (vídeo + grafismo)
+    OverlayManager (grafismo com alfa) ──────┴──► saídas: SÓ grafismo (NDI com alfa, fill+key DeckLink,
+                                                   ou FILL e KEY em duas saídas)
+
+O vídeo da entrada é só para o operador (preview/tracking): nunca sai para a régie.
 
 A saída tem o seu próprio relógio (fps das definições): mesmo sem vídeo de
 entrada o grafismo continua a sair, para nunca deixar a régie sem key.
@@ -19,8 +21,7 @@ from typing import Callable
 import cv2
 import numpy as np
 
-from broadsport.core.settings import (AppSettings, OUT_DECKLINK_EXTERNAL_KEY, OUT_DECKLINK_INTERNAL_KEY,
-                                      OUT_PROGRAM, VIDEO_DECKLINK, VIDEO_FILE, VIDEO_NDI,
+from broadsport.core.settings import (AppSettings, OUT_DECKLINK_EXTERNAL_KEY, OUT_FILL, OUT_KEY, VIDEO_DECKLINK, VIDEO_FILE, VIDEO_NDI,
                                       VIDEO_TEST, VideoOutputSettings)
 from broadsport.overlays.base import OverlayManager, composite, unpremultiply
 from broadsport.overlays.theme import load_theme
@@ -55,13 +56,25 @@ def build_output(o: VideoOutputSettings) -> VideoOutput | None:
         return NdiOutput(o.ndi_name, o.fps_num, o.fps_den)
     if o.kind == VIDEO_DECKLINK:
         from .decklink import DeckLinkOutput
-        keying = {OUT_DECKLINK_EXTERNAL_KEY: "external", OUT_DECKLINK_INTERNAL_KEY: "internal"}.get(o.mode)
+        keying = "external" if o.mode == OUT_DECKLINK_EXTERNAL_KEY else None
         return DeckLinkOutput(o.decklink_device, o.decklink_mode, keying)
     return None
 
 
 class _Skip(Exception):
     """Interno: salta o resto do ciclo de saída (o sinal de teste já foi enviado)."""
+
+
+def fill_and_key(premul: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Separa o grafismo em dois sinais opacos: FILL (cores pré-multiplicadas sobre preto) e
+    KEY (alfa em tons de cinzento). Na mesa: key "linear", pré-multiplicado ligado."""
+    fill = premul.copy()
+    fill[..., 3] = 255
+    a = premul[..., 3]
+    key = np.empty_like(premul)
+    key[..., 0] = key[..., 1] = key[..., 2] = a
+    key[..., 3] = 255
+    return fill, key
 
 
 class BroadcastEngine:
@@ -202,13 +215,13 @@ class BroadcastEngine:
                     self._send_test()
                     raise _Skip
                 fill, bbox = self.overlays.render()
-                program = None
+                split = None
                 for cfg, out in self.outputs:
-                    if cfg.mode == OUT_PROGRAM:
-                        if program is None:
-                            program = self.program_frame(fill, bbox)
-                        out.send(program, premultiplied=True)
-                    else:  # alpha / external_key / internal_key
+                    if cfg.mode in (OUT_FILL, OUT_KEY):
+                        if split is None:
+                            split = fill_and_key(fill)
+                        out.send(split[0] if cfg.mode == OUT_FILL else split[1], premultiplied=True)
+                    else:  # NDI com alfa / DeckLink fill+key pelo keyer da placa
                         frame = self._straight(fill) if out.wants_straight_alpha else fill
                         out.send(frame, premultiplied=not out.wants_straight_alpha)
                 if self.input:

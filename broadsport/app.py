@@ -65,6 +65,9 @@ def main() -> int:
     sys.excepthook = excepthook
 
     settings = load_settings()
+    from broadsport.core.performance import apply_all
+
+    apply_all(settings)            # prioridade do processo e placa gráfica (Definições ▸ Desempenho)
     set_language(settings.language)
     discover_sports()
     engine = BroadcastEngine(settings)

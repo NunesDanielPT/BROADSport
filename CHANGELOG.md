@@ -1,5 +1,14 @@
 # BROADSport — novidades
 
+## 0.1.12
+
+- **Saídas só com grafismo**: o vídeo da entrada nunca sai para a régie (fica só no preview). Os modos "Programa" e "keyer interno" foram retirados (definições antigas passam sozinhas para alfa / fill+key)
+- Novos modos **Só FILL** e **Só KEY** para placas e UltraStudio (USB/Thunderbolt) sem keyer, e botão "Par FILL + KEY" nas Saídas
+- **Tracking**: detetor YOLOX incluído no programa (licença Apache-2.0), na placa gráfica (DirectML/CUDA); o painel diz porque não está a analisar (sem imagem, por calibrar, erro…)
+- Nova aba **Desempenho** nas Definições: prioridade do programa, placa gráfica (alto desempenho/NVIDIA), placa para o tracking e "Testar o detetor"
+- **Player vs Player** novo: logótipo do evento grande ao centro e, por baixo, as caixas dos dois jogadores com país e "VS"
+- Nova **Ficha do jogador** (A e B): país, idade, ano de nascimento, altura, peso, ranking, profissional desde e treinador — com versão editável (logótipos, rodapé, cores)
+
 ## 0.1.11
 
 - Novo grafismo **Player vs Player**: jogador A à esquerda, logótipo do evento ao meio (ou "VS"), jogador B à direita, com bandeiras e nacionalidades

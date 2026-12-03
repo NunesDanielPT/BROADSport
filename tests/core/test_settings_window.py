@@ -46,7 +46,7 @@ def test_settings_dialog_tabs_and_save(window):
     w.open_sport("tennis")
     dlg = SettingsDialog(w.settings, w, shortcuts_text=w._shortcuts_text(), tab="Sobre")
     tabs = [dlg.forms.pages.tabText(i) for i in range(dlg.forms.pages.count())]
-    assert tabs == ["Geral", "Rede", "Áudio", "Entrada de vídeo", "Saídas", "Multiview", "Atalhos", "Atualizações",
+    assert tabs == ["Geral", "Rede", "Áudio", "Entrada de vídeo", "Saídas", "Multiview", "Desempenho", "Atalhos", "Atualizações",
                     "Novidades", "Sobre"]
     assert dlg.forms.pages.tabText(dlg.forms.pages.currentIndex()) == "Sobre"
     dlg.forms.updates.setChecked(False)
