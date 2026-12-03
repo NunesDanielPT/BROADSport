@@ -10,14 +10,16 @@ from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
 
 from ..base import Overlay
 from ..draw import _load_image, fit_font, text, text_width
-from .animation import apply_effect, layer_state, rotate_about_center
+from .animation import apply_effect, layer_keys_at, layer_state, rotate_about_center, timeline_time
 from .fields import fill_fields
 from .model import Layer, Template
 
 
 def timeline_end(tpl: Template) -> float:
     """Até quando (segundos após o TAKE) há animações a correr."""
-    ends = [tpl.in_duration()]
+    if tpl.has_loop():
+        return float("inf")          # o loop anima enquanto estiver no ar
+    ends = [tpl.in_duration(), tpl.keys_end()]
     for ly in tpl.layers:
         if ly.auto_out:
             ends.append(ly.auto_out.get("delay", 0) + ly.auto_out.get("duration", 0))
@@ -82,7 +84,8 @@ class TemplateOverlay(Overlay):
 
     # -- desenho -----------------------------------------------------------------
     def draw(self, p, w, h, theme, s):
-        now = time.monotonic()
+        # a hora do frame que está a ser desenhado (a saída anda certinha de 1/fps em 1/fps)
+        now = getattr(self, "_frame_now", None) or time.monotonic()
         t_in = now - self._take_t if self._take_t is not None else None
         t_out = now - self._clear_t if self._clear_t is not None else None
         self.draw_at(p, w, h, theme, t_in, t_out)
@@ -98,18 +101,31 @@ class TemplateOverlay(Overlay):
         s = min(sx, sy)
         canvas = QRectF(0, 0, w, h)
         ctx = self.context()
+        t_line = timeline_time(tpl, t_in)
         for ly in tpl.layers:
             if not ly.visible:
                 continue
             prog, effect = layer_state(ly, t_in, t_out)
             if prog <= 0.001:
                 continue
-            rect = QRectF(ly.x * sx, ly.y * sy, ly.w * sx, ly.h * sy)
+            kv = layer_keys_at(ly, t_line)
+            x, y = kv.get("x", ly.x), kv.get("y", ly.y)
+            rect = QRectF(x * sx, y * sy, ly.w * sx, ly.h * sy)
             p.save()
-            p.setOpacity(p.opacity() * ly.opacity)
+            p.setOpacity(p.opacity() * ly.opacity * max(0.0, min(1.0, kv.get("opacity", 1.0))))
             if prog < 0.999:
                 apply_effect(p, effect, max(0.0, prog), rect, canvas, s)
-            rotate_about_center(p, rect, ly.rotation)
+            sc = kv.get("scale", 1.0)
+            if abs(sc - 1.0) > 1e-4:
+                c = rect.center()
+                p.translate(c)
+                p.scale(max(sc, 0.001), max(sc, 0.001))
+                p.translate(-c)
+            if "reveal" in kv:
+                r = QRectF(rect)
+                r.setWidth(rect.width() * max(0.0, min(1.0, kv["reveal"])))
+                p.setClipRect(r, Qt.ClipOperation.IntersectClip)
+            rotate_about_center(p, rect, ly.rotation + kv.get("rotation", 0.0))
             try:
                 draw_layer(p, ly, rect, ctx, theme, s, tpl)
             finally:

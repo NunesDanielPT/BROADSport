@@ -10,7 +10,8 @@ Organização:
 O resto do programa importa daqui: `from broadsport.overlays.templates import ...`
 """
 
-from .animation import EASINGS, EFFECTS, apply_effect, ease, layer_state
+from .animation import (EASINGS, EFFECTS, KEY_PROPS, PRESETS, apply_effect, apply_preset, delete_keys_at, ease,
+                        key_value, layer_keys_at, layer_state, set_key, timeline_time)
 from .fields import FIELD_RE, fields_in, fill_fields, flatten
 from .importers import GtzipReport, import_gtzip, import_psd
 from .model import (DEFAULT_IN, DEFAULT_OUT, Layer, Template, delete_template, duplicate, ensure_examples,
@@ -18,7 +19,8 @@ from .model import (DEFAULT_IN, DEFAULT_OUT, Layer, Template, delete_template, d
 from .render import TemplateOverlay, draw_layer
 
 __all__ = [
-    "EASINGS", "EFFECTS", "apply_effect", "ease", "layer_state",
+    "EASINGS", "EFFECTS", "KEY_PROPS", "PRESETS", "apply_effect", "apply_preset", "delete_keys_at", "ease",
+    "key_value", "layer_keys_at", "layer_state", "set_key", "timeline_time",
     "FIELD_RE", "fields_in", "fill_fields", "flatten",
     "GtzipReport", "import_gtzip", "import_psd",
     "DEFAULT_IN", "DEFAULT_OUT", "Layer", "Template", "delete_template", "duplicate", "ensure_examples",

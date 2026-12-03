@@ -209,6 +209,7 @@ class OverlayManager:
                                  | QPainter.RenderHint.SmoothPixmapTransform)
                 s = self.height / 1080.0 * self.theme.scale
                 for ov in active:
+                    ov._frame_now = now           # a hora deste frame (animações por keyframes)
                     prog = ov.progress(now, dur)
                     if prog <= 0.001:
                         continue

@@ -48,6 +48,26 @@ valor de teste (pode mudá-lo para experimentar textos compridos). **No ar o val
 Guarde e, na Preparação ▸ **Grafismos**, escolha o seu grafismo para o botão que quer (ex.: o seu
 "Apresentação do jogo" no lugar do original). Ao fazer TAKE já leva os dados do jogo.
 
+## 5. Linha de tempo e animação
+![Linha de tempo](img/overlaycreator-timeline.png)
+
+Por baixo do ecrã está a **linha de tempo**, com uma linha por camada (clicar numa linha escolhe a camada).
+
+- **Cabeça de leitura** (linha vermelha): clique ou arraste na régua para ver o grafismo nesse instante.
+- **▶ Play / ⏸ Pausa / ■ Stop** (Espaço também toca e pausa). **▶ Testar saída (CLEAR)** mostra a saída.
+- **Barra azul = ENTRADA** da camada (o efeito escolhido nas propriedades): arraste o meio para mudar
+  quando começa, ou a ponta direita para mudar a duração.
+- **Barra laranja = SAÍDA**: corre quando o operador faz CLEAR.
+- **◆ Keyframes**: na secção *Keyframes* das propriedades da camada escolha Posição X/Y, Opacidade,
+  Escala, Rotação ou Revelar e carregue em **◆** para guardar o valor no instante da cabeça de leitura.
+  **◆ Keyframe de tudo aqui** guarda posição, opacidade e escala de uma vez; **✕ Apagar keyframes aqui**
+  apaga os desse instante. Entre dois ◆ o valor muda suavemente.
+  - Com keyframes de posição, **arrastar a camada no ecrã** cria/muda o keyframe no instante atual.
+  - Na linha de tempo pode **arrastar um ◆** para outro instante; duplo clique leva lá a cabeça de leitura.
+- **Animações prontas**: escolha (desliza da esquerda/direita, sobe, aparece, desaparece, revela, cresce,
+  pulsa), a duração, e **Aplicar aqui** — cria os keyframes a partir do instante atual.
+- **Loop no ar de … a …**: enquanto o grafismo está no ar repete essa parte (ex.: um logótipo que pulsa,
+  um brilho que passa). A entrada toca uma vez; depois fica em loop até ao CLEAR.
+
 ## Em breve
-Linha de tempo com keyframes por camada, Play/Pausa, zonas de entrada/loop/saída e exportar/importar
-grafismos para levar para outro PC.
+Exportar e importar grafismos (com as imagens e a linha de tempo) para levar para outro PC.

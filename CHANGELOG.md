@@ -1,5 +1,16 @@
 # BROADSport — novidades
 
+## 0.1.29
+
+- **OVERLAYCREATOR — linha de tempo (fase B)**, ao estilo After Effects / Loopic:
+  - uma linha por camada por baixo do ecrã, com régua em segundos e **cabeça de leitura** arrastável
+  - **▶ Play, ⏸ Pausa, ■ Stop** (Espaço) e **Testar saída (CLEAR)**
+  - barra da **entrada** de cada camada arrastável (quando começa e quanto dura); barra da **saída**
+  - **keyframes ◆** de posição, opacidade, escala, rotação e revelar, com curvas suaves; arrastar a camada no ecrã cria o keyframe; arrastar o ◆ muda o instante
+  - **animações prontas** (deslizar, aparecer, desaparecer, revelar, crescer, pulsar) aplicadas a partir do instante atual
+  - **zona de LOOP**: a entrada toca uma vez e depois repete o loop enquanto está no ar
+- No ar, as animações dos grafismos do utilizador usam a hora do frame (fluidas na saída NDI/DeckLink)
+
 ## 0.1.28
 
 - Futebol ▸ Live: **Onze / esquema** (o campo com o esquema, números e nomes) também na coluna Grafismo, um botão por equipa com o nome dela — antes só estava no fundo do painel de cada equipa e em ecrãs mais pequenos ficava escondido

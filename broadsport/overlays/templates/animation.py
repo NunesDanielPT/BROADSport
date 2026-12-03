@@ -151,3 +151,110 @@ def rotate_about_center(p: QPainter, rect: QRectF, degrees: float) -> None:
         p.translate(c)
         p.rotate(degrees)
         p.translate(-c)
+
+
+# ---------------------------------------------------------------------------
+# Keyframes (linha de tempo do OVERLAYCREATOR)
+# ---------------------------------------------------------------------------
+KEY_PROPS = {"x": "Posição X", "y": "Posição Y", "opacity": "Opacidade", "scale": "Escala",
+             "rotation": "Rotação", "reveal": "Revelar (0–1)"}
+
+
+def key_value(track: list, t: float):
+    """Valor de uma propriedade no instante t (entre dois keyframes: curva do primeiro)."""
+    if not track:
+        return None
+    pts = sorted(track, key=lambda k: k[0])
+    if t <= pts[0][0]:
+        return pts[0][1]
+    for a, b in zip(pts, pts[1:]):
+        if a[0] <= t <= b[0]:
+            span = b[0] - a[0]
+            f = ease(a[2] if len(a) > 2 else "in_out_cubic", (t - a[0]) / span) if span > 0 else 1.0
+            return a[1] + (b[1] - a[1]) * f
+    return pts[-1][1]
+
+
+def timeline_time(tpl, t_in: float | None) -> float | None:
+    """Tempo na linha de tempo: depois do fim do loop volta ao início do loop (enquanto está no ar)."""
+    if t_in is None or not tpl.has_loop() or t_in < tpl.loop_end:
+        return t_in
+    span = tpl.loop_end - tpl.loop_start
+    return tpl.loop_start + (t_in - tpl.loop_start) % span
+
+
+def layer_keys_at(ly: Layer, t: float | None) -> dict:
+    """{propriedade: valor} dos keyframes da camada no instante t."""
+    if t is None or not ly.keys:
+        return {}
+    out = {}
+    for prop, track in ly.keys.items():
+        v = key_value(track, t)
+        if v is not None:
+            out[prop] = v
+    return out
+
+
+def set_key(ly: Layer, prop: str, t: float, value: float, curve: str = "in_out_cubic") -> None:
+    """Cria ou muda o keyframe de `prop` no instante t (a 10 ms de outro = o mesmo)."""
+    track = ly.keys.setdefault(prop, [])
+    for k in track:
+        if abs(k[0] - t) < 0.01:
+            k[1] = value
+            if len(k) > 2:
+                k[2] = curve
+            else:
+                k.append(curve)
+            return
+    track.append([round(t, 3), value, curve])
+    track.sort(key=lambda k: k[0])
+
+
+def delete_keys_at(ly: Layer, t: float) -> int:
+    n = 0
+    for prop in list(ly.keys):
+        before = len(ly.keys[prop])
+        ly.keys[prop] = [k for k in ly.keys[prop] if abs(k[0] - t) >= 0.01]
+        n += before - len(ly.keys[prop])
+        if not ly.keys[prop]:
+            del ly.keys[prop]
+    return n
+
+
+# animações prontas: geram keyframes a partir do instante t (duração d)
+PRESETS = {
+    "slide_left": "Desliza da esquerda", "slide_right": "Desliza da direita", "slide_up": "Sobe de baixo",
+    "fade_in": "Aparece (fade)", "fade_out": "Desaparece (fade)", "reveal": "Revela da esquerda",
+    "scale_in": "Cresce (escala)", "pulse": "Pulsa (bom para o loop)",
+}
+
+
+def apply_preset(ly: Layer, preset: str, t: float, d: float = 0.5, curve: str = "out_cubic") -> None:
+    if preset in ("slide_left", "slide_right"):
+        dx = -300 if preset == "slide_left" else 300
+        set_key(ly, "x", t, ly.x + dx, curve)
+        set_key(ly, "x", t + d, ly.x, curve)
+        set_key(ly, "opacity", t, 0.0, curve)
+        set_key(ly, "opacity", t + d, 1.0, curve)
+    elif preset == "slide_up":
+        set_key(ly, "y", t, ly.y + 120, curve)
+        set_key(ly, "y", t + d, ly.y, curve)
+        set_key(ly, "opacity", t, 0.0, curve)
+        set_key(ly, "opacity", t + d, 1.0, curve)
+    elif preset == "fade_in":
+        set_key(ly, "opacity", t, 0.0, curve)
+        set_key(ly, "opacity", t + d, 1.0, curve)
+    elif preset == "fade_out":
+        set_key(ly, "opacity", t, 1.0, curve)
+        set_key(ly, "opacity", t + d, 0.0, curve)
+    elif preset == "reveal":
+        set_key(ly, "reveal", t, 0.0, curve)
+        set_key(ly, "reveal", t + d, 1.0, curve)
+    elif preset == "scale_in":
+        set_key(ly, "scale", t, 0.0, "out_back")
+        set_key(ly, "scale", t + d, 1.0, "out_back")
+    elif preset == "pulse":
+        set_key(ly, "scale", t, 1.0, "in_out_cubic")
+        set_key(ly, "scale", t + d, 1.06, "in_out_cubic")
+        set_key(ly, "scale", t + 2 * d, 1.0, "in_out_cubic")
+

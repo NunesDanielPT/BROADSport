@@ -75,6 +75,9 @@ class Layer:
     anim_in: dict = field(default_factory=lambda: dict(DEFAULT_IN))
     anim_out: dict = field(default_factory=lambda: dict(DEFAULT_OUT))
     auto_out: dict | None = None     # sai sozinho enquanto o grafismo está no ar (delay = segundos após o TAKE)
+    # keyframes da linha de tempo (segundos após o TAKE): {"x": [[t, valor, curva], ...], "opacity": [...]}
+    # propriedades: x, y, opacity, scale, rotation, reveal (0..1, revela da esquerda)
+    keys: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         d = {k: copy.deepcopy(getattr(self, k)) for k in self.__dataclass_fields__}
@@ -101,6 +104,15 @@ class Template:
     auto_clear_s: float = 0.0
     group: str = ""
     source: str = ""                 # "psd", "gtzip" ou "" (feito no editor)
+    # zona de LOOP da linha de tempo (enquanto está no ar repete de loop_start a loop_end); 0/0 = sem loop
+    loop_start: float = 0.0
+    loop_end: float = 0.0
+
+    def has_loop(self) -> bool:
+        return self.loop_end > self.loop_start + 0.05
+
+    def keys_end(self) -> float:
+        return max([k[0] for ly in self.layers for track in ly.keys.values() for k in track] or [0])
 
     def fields(self) -> list[str]:
         found: list[str] = []
@@ -112,7 +124,11 @@ class Template:
         return found
 
     def in_duration(self) -> float:
-        return max([ly.anim_in.get("delay", 0) + ly.anim_in.get("duration", 0) for ly in self.layers] or [0])
+        """Fim da ENTRADA: animações de entrada e keyframes (com loop: o início do loop)."""
+        ends = [ly.anim_in.get("delay", 0) + ly.anim_in.get("duration", 0) for ly in self.layers] or [0]
+        if self.has_loop():
+            return max(max(ends), self.loop_start)
+        return max(max(ends), self.keys_end())
 
     def out_duration(self) -> float:
         return max([ly.anim_out.get("delay", 0) + ly.anim_out.get("duration", 0) for ly in self.layers] or [0])
@@ -120,6 +136,7 @@ class Template:
     def to_dict(self) -> dict:
         return {"name": self.name, "width": self.width, "height": self.height, "sport": self.sport,
                 "auto_clear_s": self.auto_clear_s, "group": self.group, "source": self.source,
+                "loop_start": self.loop_start, "loop_end": self.loop_end,
                 "layers": [ly.to_dict() for ly in self.layers]}
 
     def save(self, folder: Path | None = None) -> Path:
@@ -137,7 +154,8 @@ class Template:
                         height=d.get("height", 1080), sport=d.get("sport", "any"),
                         layers=[Layer.from_dict(x) for x in d.get("layers", [])], folder=Path(folder),
                         auto_clear_s=d.get("auto_clear_s", 0.0), group=d.get("group", ""),
-                        source=d.get("source", ""))
+                        source=d.get("source", ""), loop_start=d.get("loop_start", 0.0),
+                        loop_end=d.get("loop_end", 0.0))
 
     def resolve(self, src: str) -> str:
         """Caminho absoluto de uma imagem (as imagens do template são relativas à pasta dele)."""

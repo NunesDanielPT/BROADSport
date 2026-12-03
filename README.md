@@ -39,7 +39,7 @@ grafismos que estavam no ar.
 | **Futebol** (Leis do Jogo IFAB, UEFA e Liga Portugal): regras por competição, relógio manual ou externo (UDP/TCP), lances por jogador, substituições, VAR, penáltis, PDF | ✅ |
 | Futebol: base de dados de equipas e jogadores; **importar equipas e plantéis da API-Football** (grátis, 100 pedidos/dia) e **Atualizar plantel** | ✅ |
 | Futebol: grafismos em dois estilos (**Detalhado** e **Simples**): marcador, apresentação, onze com esquema, jogador, treinador, cartão, falta, substituição, golo, arbitragem, patrocinadores, replay, VAR, resultado, estatísticas, penáltis | ✅ |
-| **OVERLAYCREATOR** (editor ao estilo GT Title do vMix, janela própria, separado por desporto): importar PSD, GTZIP e imagens, **Ligar a dados…** com a lista de cada desporto, trocar o grafismo de qualquer botão pelo seu, presets | ✅ timeline com keyframes a caminho |
+| **OVERLAYCREATOR** (editor ao estilo GT Title do vMix, janela própria, separado por desporto): importar PSD, GTZIP e imagens, **Ligar a dados…** com a lista de cada desporto, linha de tempo com keyframes, Play/Pausa e zona de loop, trocar o grafismo de qualquer botão pelo seu, presets | ✅ com linha de tempo, keyframes e loop |
 | Futsal | ✅ básico (vai passar para o motor novo do futebol) |
 | Ciclismo, Basquetebol, Voleibol, Andebol, Hóquei em patins | 🕒 "Em breve" |
 | Interface em inglês | 🕒 opção existe, textos ainda em português |

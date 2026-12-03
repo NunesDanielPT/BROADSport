@@ -21,7 +21,7 @@ from PySide6.QtCore import QPointF, QRectF, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout,
                                QGroupBox, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QListWidget,
-                               QMessageBox, QScrollArea, QSlider, QSpinBox, QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout,
+                               QMessageBox, QScrollArea, QSpinBox, QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
 from broadsport.overlays.templates import (EASINGS, EFFECTS, Layer, Template, TemplateOverlay, delete_template,
@@ -31,7 +31,6 @@ from broadsport.overlays.theme import Theme, load_theme
 
 from .widgets import button, label
 
-HOLD_S = 1.2   # tempo no ar durante o teste de animação
 
 
 class Canvas(QLabel):
@@ -53,6 +52,10 @@ class Canvas(QLabel):
         self.t_out: float | None = None
         self._geom = (0, 0, 1, 1)
         self._drag: tuple[QPointF, float, float] | None = None
+        # com keyframes a camada não está em (ly.x, ly.y): o editor diz onde está e como a mover
+        self.pos_fn = lambda ly: (ly.x, ly.y)
+        self.move_fn = None
+        self._checker = None
 
     def redraw(self):
         if not self.tpl or not self.overlay:
@@ -62,13 +65,17 @@ class Canvas(QLabel):
         k = min(avail_w / self.tpl.width, avail_h / self.tpl.height)
         w, h = max(1, int(self.tpl.width * k)), max(1, int(self.tpl.height * k))
         img = QImage(w, h, QImage.Format.Format_ARGB32_Premultiplied)
-        img.fill(QColor("#20262f"))
         p = QPainter(img)
-        cell = 16
-        for yy in range(0, h, cell):          # xadrez = transparência
-            for xx in range(0, w, cell):
-                if (xx // cell + yy // cell) % 2:
-                    p.fillRect(xx, yy, cell, cell, QColor("#2a313c"))
+        if self._checker is None:             # xadrez = transparência (padrão feito uma vez)
+            from PySide6.QtGui import QBrush
+            pm = QPixmap(32, 32)
+            pm.fill(QColor("#20262f"))
+            q = QPainter(pm)
+            q.fillRect(16, 0, 16, 16, QColor("#2a313c"))
+            q.fillRect(0, 16, 16, 16, QColor("#2a313c"))
+            q.end()
+            self._checker = QBrush(pm)
+        p.fillRect(0, 0, w, h, self._checker)
         p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.TextAntialiasing
                          | QPainter.RenderHint.SmoothPixmapTransform)
         self.overlay.draw_at(p, w, h, self.theme, self.t_in, self.t_out)
@@ -76,7 +83,8 @@ class Canvas(QLabel):
             ly = self.tpl.layers[self.selected]
             p.setOpacity(1)
             p.setPen(QPen(QColor("#D4FF3A"), 1.5, Qt.PenStyle.DashLine))
-            p.drawRect(QRectF(ly.x * k, ly.y * k, ly.w * k, ly.h * k))
+            lx, ly_ = self.pos_fn(ly)
+            p.drawRect(QRectF(lx * k, ly_ * k, ly.w * k, ly.h * k))
         p.end()
         self._geom = ((self.width() - w) / 2, (self.height() - h) / 2, k, 1)
         self.setPixmap(QPixmap.fromImage(img))
@@ -95,10 +103,11 @@ class Canvas(QLabel):
         pt = self._to_tpl(ev.position())
         for i in range(len(self.tpl.layers) - 1, -1, -1):   # de cima para baixo
             ly = self.tpl.layers[i]
-            if ly.visible and QRectF(ly.x, ly.y, ly.w, ly.h).contains(pt):
+            lx, ly_ = self.pos_fn(ly)
+            if ly.visible and QRectF(lx, ly_, ly.w, ly.h).contains(pt):
                 self.selected = i
                 self.picked.emit(i)
-                self._drag = (pt, ly.x, ly.y)
+                self._drag = (pt, lx, ly_)
                 break
         self.redraw()
 
@@ -107,7 +116,11 @@ class Canvas(QLabel):
             start, x, y = self._drag
             pt = self._to_tpl(ev.position())
             ly = self.tpl.layers[self.selected]
-            ly.x, ly.y = round(x + pt.x() - start.x()), round(y + pt.y() - start.y())
+            nx, ny = round(x + pt.x() - start.x()), round(y + pt.y() - start.y())
+            if self.move_fn:
+                self.move_fn(ly, nx, ny)
+            else:
+                ly.x, ly.y = nx, ny
             self.redraw()
 
     def mouseReleaseEvent(self, ev):
@@ -187,19 +200,53 @@ class OverlayCreator(QDialog):
         self.canvas.theme = load_theme(theme_name)
         self.canvas.picked.connect(self._select_layer)
         self.canvas.moved.connect(self._canvas_moved)
-        ml.addWidget(self.canvas, 1)
+        self.canvas.pos_fn = self._shown_pos
+        self.canvas.move_fn = self._drag_layer
+        vsplit = QSplitter(Qt.Orientation.Vertical)
+        vsplit.addWidget(self.canvas)
+        tw = QWidget()
+        twl = QVBoxLayout(tw)
+        twl.setContentsMargins(0, 4, 0, 0)
         tl = QHBoxLayout()
-        self.play_btn = button("▶ Testar animação", self._play, "Primary")
+        self.play_btn = button("▶ Play", self._play, "Primary")
+        self.play_btn.setToolTip("Espaço — toca a entrada (e o loop, se houver)")
         tl.addWidget(self.play_btn)
-        self.scrub = QSlider(Qt.Orientation.Horizontal)
-        self.scrub.setRange(0, 1000)
-        self.scrub.setValue(1000)
-        self.scrub.valueChanged.connect(self._scrub)
-        tl.addWidget(label("Linha de tempo:"))
-        tl.addWidget(self.scrub, 1)
+        tl.addWidget(button("⏸ Pausa", self._pause))
+        tl.addWidget(button("■ Stop", self._stop))
+        tl.addWidget(button("▶ Testar saída (CLEAR)", self._play_out))
         self.time_lbl = label("", "Muted")
+        self.time_lbl.setMinimumWidth(150)
         tl.addWidget(self.time_lbl)
-        ml.addLayout(tl)
+        tl.addStretch()
+        self.loop_chk = QCheckBox("Loop no ar de")
+        self.loop_a, self.loop_b = QDoubleSpinBox(), QDoubleSpinBox()
+        for sp in (self.loop_a, self.loop_b):
+            sp.setRange(0, 600)
+            sp.setDecimals(2)
+            sp.setSingleStep(0.1)
+            sp.setSuffix(" s")
+        self.loop_chk.setToolTip("Enquanto o grafismo está no ar, repete esta parte da linha de tempo "
+                                 "(ex.: um brilho que passa, um logótipo que pulsa)")
+        tl.addWidget(self.loop_chk)
+        tl.addWidget(self.loop_a)
+        tl.addWidget(label("a"))
+        tl.addWidget(self.loop_b)
+        self.loop_chk.toggled.connect(self._loop_changed)
+        self.loop_a.valueChanged.connect(self._loop_changed)
+        self.loop_b.valueChanged.connect(self._loop_changed)
+        twl.addLayout(tl)
+        from .timeline_view import TimelineView
+
+        self.timeline = TimelineView()
+        self.timeline.timeChanged.connect(self._timeline_time)
+        self.timeline.layerPicked.connect(self._select_layer)
+        self.timeline.changed.connect(self._timeline_edited)
+        twl.addWidget(self.timeline, 1)
+        vsplit.addWidget(tw)
+        vsplit.setSizes([560, 230])
+        ml.addWidget(vsplit, 1)
+        self.t = 0.0
+        self._play_mode = ""
         g = QGroupBox("Dados ligados — valores de teste (no ar vêm do jogo ou do operador)")
         gl = QVBoxLayout(g)
         self.fields_tbl = QTableWidget(0, 3)
@@ -361,11 +408,15 @@ class OverlayCreator(QDialog):
         self.f_name.setText(self.tpl.name)
         self.f_auto.setValue(self.tpl.auto_clear_s)
         self.f_group.setCurrentText(self.tpl.group)
+        self.loop_chk.setChecked(self.tpl.has_loop())
+        self.loop_a.setValue(self.tpl.loop_start)
+        self.loop_b.setValue(self.tpl.loop_end)
         self._loading = False
+        self.timeline.set_template(self.tpl)
         self._fill_layers()
         self._fill_fields()
-        self.scrub.setValue(1000)
-        self._scrub(1000)
+        self._stop()
+        self._set_time(self.timeline.main_end())      # abre "no ar": tudo já entrou
 
     def _new(self):
         name, ok = QInputDialog.getText(self, "Novo grafismo", "Nome:")
@@ -505,6 +556,8 @@ class OverlayCreator(QDialog):
 
     # -- camadas ------------------------------------------------------------------------
     def _fill_layers(self, select: int = -1):
+        if hasattr(self, "timeline"):
+            self.timeline.set_template(self.tpl)
         self.layers.blockSignals(True)
         self.layers.clear()
         icons = {"text": "T", "image": "▣", "rect": "■"}
@@ -567,6 +620,7 @@ class OverlayCreator(QDialog):
             self.layers.setCurrentRow(i)
             self.layers.blockSignals(False)
         self.canvas.selected = i
+        self.timeline.set_selected(i)
         self.canvas.redraw()
         self._build_props(self.tpl.layers[i] if 0 <= i < len(self.tpl.layers) else None)
 
@@ -577,6 +631,7 @@ class OverlayCreator(QDialog):
             self._build_props(self.tpl.layers[i])
 
     def _build_props(self, ly: Layer | None):
+        self._key_layer, self._key_spins = None, None
         while self.props.rowCount():
             self.props.removeRow(0)
         if ly is None:
@@ -712,6 +767,7 @@ class OverlayCreator(QDialog):
             ea.currentTextChanged.connect(lambda v, a=a: (a.__setitem__("ease", v), changed()))
             row.addWidget(ea)
             self.props.addRow(title, row)
+        self._build_key_panel(ly)
         if ly.auto_out:
             ao = ly.auto_out
             self.props.addRow("Sai sozinha", label(f"{ao.get('effect')} aos {ao.get('delay', 0):.2f} s "
@@ -769,49 +825,244 @@ class OverlayCreator(QDialog):
             self.canvas.redraw()
 
     # -- linha de tempo -------------------------------------------------------------------
-    def _total(self) -> float:
-        return self.tpl.in_duration() + HOLD_S + self.tpl.out_duration() if self.tpl else 1.0
-
     def _set_time(self, t: float):
+        """Mostra o grafismo no instante t da linha de tempo (depois de out_start: a saída)."""
         if not self.tpl:
             return
-        tin = self.tpl.in_duration()
-        if t <= tin + HOLD_S:
-            self.canvas.t_in, self.canvas.t_out = t, None
-            phase = "entrada" if t < tin else "no ar"
+        self.t = max(0.0, t)
+        o = self.timeline.out_start()
+        if self.t < o:
+            self.canvas.t_in, self.canvas.t_out = self.t, None
+            if self.tpl.has_loop() and self.tpl.loop_start <= self.t <= self.tpl.loop_end:
+                phase = "loop"
+            else:
+                phase = "entrada" if self.t < self.tpl.in_duration() else "no ar"
         else:
-            self.canvas.t_in, self.canvas.t_out = t, t - tin - HOLD_S
+            # na saída a entrada fica como estava no fim
+            self.canvas.t_in = self.timeline.main_end() - (0.001 if self.tpl.has_loop() else 0)
+            self.canvas.t_out = self.t - o
             phase = "saída"
-        self.time_lbl.setText(f"{t:4.2f} s · {phase}")
+        self.time_lbl.setText(f"{self.t:5.2f} s · {phase}")
+        self.timeline.set_time(self.t)
         self.canvas.redraw()
+        self._update_key_panel()
 
-    def _scrub(self, v: int):
+    def _timeline_time(self, t: float):
         if self._anim_timer.isActive():
+            self._pause()
+        self._set_time(t)
+
+    def _timeline_edited(self):
+        self.dirty = True
+        self.overlay._data_version += 1
+        self._set_time(self.t)
+        i = self.canvas.selected
+        if 0 <= i < len(self.tpl.layers):
+            self._build_props(self.tpl.layers[i])
+
+    def _loop_changed(self, *_):
+        if self._loading or not self.tpl:
             return
-        total = self._total()
-        if v >= 1000:   # "no ar": tudo já entrou (antes de saídas automáticas)
-            self.canvas.t_in, self.canvas.t_out = (self.tpl.in_duration() + 0.01 if self.tpl else 99.0), None
-            self.time_lbl.setText("no ar")
-            self.canvas.redraw()
+        if self.loop_chk.isChecked():
+            a, b = self.loop_a.value(), self.loop_b.value()
+            if b <= a + 0.05:         # zona vazia: propor 1 s depois do início
+                b = a + 1.0
+                self.loop_b.blockSignals(True)
+                self.loop_b.setValue(b)
+                self.loop_b.blockSignals(False)
+            self.tpl.loop_start, self.tpl.loop_end = a, b
         else:
-            self._set_time(total * v / 1000)
+            self.tpl.loop_start = self.tpl.loop_end = 0.0
+        self.dirty = True
+        self.timeline.update()
+        self._set_time(self.t)
 
     def _play(self):
-        self._t0 = time.monotonic()
+        if not self.tpl:
+            return
+        if self.t >= self.timeline.main_end() - 0.01 and not self.tpl.has_loop():
+            self.t = 0.0           # já estava no fim: recomeça
+        self._play_mode = "in"
+        self._t0 = time.monotonic() - self.t
         self._anim_timer.start(16)
+
+    def _play_out(self):
+        if not self.tpl:
+            return
+        self._play_mode = "out"
+        self._t0 = time.monotonic() - self.timeline.out_start()
+        self._anim_timer.start(16)
+
+    def _pause(self):
+        self._anim_timer.stop()
+        self._play_mode = ""
+
+    def _stop(self):
+        self._pause()
+        self._set_time(0.0)
 
     def _anim_step(self):
         t = time.monotonic() - self._t0
-        total = self._total()
-        if t > total + 0.3:
-            self._anim_timer.stop()
-            self.scrub.setValue(1000)
-            self._scrub(1000)
-            return
-        self.scrub.blockSignals(True)
-        self.scrub.setValue(int(min(1.0, t / total) * 999))
-        self.scrub.blockSignals(False)
+        tpl = self.tpl
+        if self._play_mode == "in":
+            if tpl.has_loop() and t >= tpl.loop_end:        # repete o loop até carregar em Pausa
+                t = tpl.loop_start + (t - tpl.loop_start) % (tpl.loop_end - tpl.loop_start)
+            elif not tpl.has_loop() and t >= self.timeline.main_end():
+                self._pause()
+                t = self.timeline.main_end()
+        elif t >= self.timeline.total():
+            self._pause()
+            t = self.timeline.total()
         self._set_time(t)
+
+    def keyPressEvent(self, ev):
+        if ev.key() == Qt.Key.Key_Space and not isinstance(self.focusWidget(), (QLineEdit, QDoubleSpinBox,
+                                                                                QSpinBox, QComboBox)):
+            self._pause() if self._anim_timer.isActive() else self._play()
+            return
+        super().keyPressEvent(ev)
+
+    # -- keyframes ------------------------------------------------------------------------
+    def _t_line(self) -> float:
+        from broadsport.overlays.templates import timeline_time
+        return timeline_time(self.tpl, min(self.t, self.timeline.main_end()))
+
+    def _shown_pos(self, ly: Layer) -> tuple[float, float]:
+        from broadsport.overlays.templates import layer_keys_at
+
+        kv = layer_keys_at(ly, self._t_line()) if self.tpl else {}
+        return kv.get("x", ly.x), kv.get("y", ly.y)
+
+    def _drag_layer(self, ly: Layer, x: float, y: float):
+        """Arrastar no ecrã: com keyframes de posição, cria/muda o keyframe no instante atual."""
+        from broadsport.overlays.templates import set_key
+
+        t = self._t_line()
+        if "x" in ly.keys:
+            set_key(ly, "x", t, x)
+        else:
+            ly.x = x
+        if "y" in ly.keys:
+            set_key(ly, "y", t, y)
+        else:
+            ly.y = y
+        self.overlay._data_version += 1
+        self.timeline.update()
+
+    def _build_key_panel(self, ly: Layer):
+        from broadsport.overlays.templates import KEY_PROPS, PRESETS
+
+        g = QGroupBox("Keyframes (linha de tempo)")
+        gl = QVBoxLayout(g)
+        self._key_t_lbl = label("", "Muted")
+        gl.addWidget(self._key_t_lbl)
+        form = QFormLayout()
+        self._key_spins = {}
+        for prop, title in KEY_PROPS.items():
+            row = QHBoxLayout()
+            sp = QDoubleSpinBox()
+            if prop in ("x", "y"):
+                sp.setRange(-5000, 5000)
+                sp.setDecimals(0)
+            elif prop == "rotation":
+                sp.setRange(-3600, 3600)
+                sp.setDecimals(1)
+            else:
+                sp.setRange(0, 10)
+                sp.setDecimals(2)
+                sp.setSingleStep(0.05)
+            row.addWidget(sp, 1)
+            kb = button("◆", lambda _=False, pr=prop: self._key_set(pr))
+            kb.setToolTip(f"Guardar keyframe de {title} no instante atual")
+            kb.setFixedWidth(38)
+            row.addWidget(kb)
+            form.addRow(title, row)
+            self._key_spins[prop] = (sp, kb)
+        gl.addLayout(form)
+        row = QHBoxLayout()
+        row.addWidget(button("◆ Keyframe de tudo aqui", self._key_all, "Primary"))
+        row.addWidget(button("✕ Apagar keyframes aqui", self._key_delete))
+        gl.addLayout(row)
+        row = QHBoxLayout()
+        self._preset = QComboBox()
+        for k, v in PRESETS.items():
+            self._preset.addItem(v, k)
+        row.addWidget(self._preset, 1)
+        self._preset_d = QDoubleSpinBox()
+        self._preset_d.setRange(0.05, 20)
+        self._preset_d.setValue(0.5)
+        self._preset_d.setSuffix(" s")
+        row.addWidget(self._preset_d)
+        row.addWidget(button("Aplicar aqui", self._key_preset))
+        gl.addWidget(label("Animação pronta a partir do instante atual:", "Muted"))
+        gl.addLayout(row)
+        if ly.keys:
+            gl.addWidget(button("Apagar TODOS os keyframes desta camada", self._key_clear, "Danger"))
+        self.props.addRow(g)
+        self._key_layer = ly
+        self._update_key_panel()
+
+    def _update_key_panel(self):
+        ly = getattr(self, "_key_layer", None)
+        spins = getattr(self, "_key_spins", None)
+        if ly is None or not spins:
+            return
+        import shiboken6
+
+        from broadsport.overlays.templates import layer_keys_at
+
+        if not shiboken6.isValid(self._key_t_lbl):
+            return
+        t = self._t_line()
+        kv = layer_keys_at(ly, t)
+        base = {"x": ly.x, "y": ly.y, "opacity": 1.0, "scale": 1.0, "rotation": 0.0, "reveal": 1.0}
+        here = {prop for prop, track in ly.keys.items() for k in track if abs(k[0] - t) < 0.01}
+        self._key_t_lbl.setText(f"No instante {t:.2f} s — ◆ cheio = há keyframe aqui")
+        for prop, (sp, kb) in spins.items():
+            sp.blockSignals(True)
+            sp.setValue(float(kv.get(prop, base[prop])))
+            sp.blockSignals(False)
+            kb.setText("◆" if prop in here else "◇")
+
+    def _key_set(self, prop: str):
+        from broadsport.overlays.templates import set_key
+
+        ly = self._key_layer
+        set_key(ly, prop, self._t_line(), self._key_spins[prop][0].value())
+        self._keys_changed()
+
+    def _key_all(self):
+        from broadsport.overlays.templates import set_key
+
+        ly = self._key_layer
+        t = self._t_line()
+        for prop in ("x", "y", "opacity", "scale"):
+            set_key(ly, prop, t, self._key_spins[prop][0].value())
+        self._keys_changed()
+
+    def _key_delete(self):
+        from broadsport.overlays.templates import delete_keys_at
+
+        if delete_keys_at(self._key_layer, self._t_line()):
+            self._keys_changed()
+
+    def _key_clear(self):
+        self._key_layer.keys = {}
+        self._keys_changed(rebuild=True)
+
+    def _key_preset(self):
+        from broadsport.overlays.templates import apply_preset
+
+        apply_preset(self._key_layer, self._preset.currentData(), self._t_line(), self._preset_d.value())
+        self._keys_changed(rebuild=True)
+
+    def _keys_changed(self, rebuild: bool = False):
+        self.dirty = True
+        self.overlay._data_version += 1
+        self.timeline.update()
+        if rebuild:
+            self._build_props(self._key_layer)
+        self._set_time(self.t)
 
     def closeEvent(self, ev):
         if self.dirty and self.tpl and QMessageBox.question(self, "Guardar", f"Guardar '{self.tpl.name}'?") == \
