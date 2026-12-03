@@ -255,3 +255,23 @@ def test_multiview_choice_per_match(ws):
     assert [k if isinstance(k, str) else k.id for _, k in win.tiles()] == ["pgm", "scorebug", "pvp"]
     win.timer.stop()
     win.close()
+
+
+def test_multiview_only_shows_overlays_with_a_button(ws):
+    from broadsport.ui.main_window import _button_overlays
+    from broadsport.ui.multiview_choose import available_tiles
+
+    w, _ = ws
+    mgr = w.engine.overlays
+    mgr.in_use_fn = lambda: _button_overlays(w)
+    ids = [t for t, _ in available_tiles(w.engine)]
+    assert "pvp" in ids and "player_card" in ids and "scorebug" in ids
+    templates = [t for t in mgr.overlays if t.startswith("tpl:")]
+    selected = w.live.custom.take_btn.overlay_id
+    assert all(t not in ids for t in templates if t != selected)   # templates não escolhidos não aparecem
+    mgr.add(type(mgr.get("message"))())                             # um grafismo sem botão
+    mgr.overlays["solto"] = mgr.overlays.pop("message")
+    mgr.overlays["solto"].id = "solto"
+    assert "solto" not in [t for t, _ in available_tiles(w.engine)]
+    mgr.take("solto")
+    assert "solto" in [t for t, _ in available_tiles(w.engine)]     # mas se estiver no ar, aparece

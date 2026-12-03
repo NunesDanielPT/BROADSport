@@ -1,5 +1,9 @@
 # BROADSport — novidades
 
+## 0.1.18
+
+- **Multiview só com o que se usa**: só aparecem (e só se podem escolher) os grafismos ligados a um botão do desporto aberto — templates soltos e grafismos sem botão ficam de fora; um grafismo que esteja no ar aparece sempre
+
 ## 0.1.17
 
 - **Jogos terminados ficam guardados** na lista (com ✓): resultado à vista e botões **Exportar relatório PDF**, **Reiniciar o jogo**, **Jogar outro igual** e **Apagar**

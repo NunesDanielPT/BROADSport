@@ -270,11 +270,13 @@ class MainWindow(QMainWindow):
             tabs.addTab(self.tests_page, "Testes")
             lay.addWidget(tabs, 1)
         self.workspace = ws
+        self.engine.overlays.in_use_fn = lambda w=ws: _button_overlays(w)
         self._set_page(container)
         self.settings.last_sport = sport_id
         save_settings(self.settings)
 
     def _close_workspace(self):
+        self.engine.overlays.in_use_fn = lambda: set()   # sem desporto aberto: só PGM / entrada
         from shiboken6 import isValid   # o Qt pode já ter apagado o ecrã (ex.: trocado por outra página)
 
         tp = getattr(self, "tests_page", None)
@@ -367,3 +369,14 @@ class MainWindow(QMainWindow):
         self.engine.stop()
         save_settings(self.settings)
         super().closeEvent(ev)
+
+
+def _button_overlays(ws) -> set[str]:
+    """Ids dos grafismos ligados a botões TAKE/CLEAR do ecrã do desporto (para o multiview)."""
+    from shiboken6 import isValid
+
+    from .widgets import OverlayButton
+
+    if not isValid(ws):
+        return set()
+    return {b.overlay_id for b in ws.findChildren(OverlayButton) if b.overlay_id}

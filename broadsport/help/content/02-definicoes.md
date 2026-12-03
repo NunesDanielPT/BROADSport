@@ -26,6 +26,7 @@ de vídeo (para ensaiar sem hardware) ou o padrão de teste.
 - **Multiview**: grelha com o PGM, a entrada e os grafismos nos **ecrãs secundários** (HDMI) —
   nunca no ecrã principal. Liga/desliga com `Ctrl+M`. **Saídas ▸ Escolher o que aparece no multiview…**
   marca só os quadros que quer e a ordem; cada jogo pode ter a sua escolha (Preparação ▸ Jogo).
+  Só entram grafismos **ligados a um botão** do desporto aberto (os outros nem aparecem na lista).
 
 ## Desempenho
 - **Prioridade do programa**: *Alta* em emissão.

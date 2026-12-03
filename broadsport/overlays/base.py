@@ -106,6 +106,8 @@ class OverlayManager:
         self._cache: np.ndarray | None = None
         self._cache_bbox: tuple[int, int, int, int] | None = None
         self.listeners: list = []   # funções chamadas quando algo entra/sai do ar (para a UI)
+        # quem diz que grafismos estão "em uso" (ligados a um botão do ecrã aberto); None = todos
+        self.in_use_fn = None
 
     @property
     def duration(self) -> float:
@@ -115,6 +117,18 @@ class OverlayManager:
         with self._lock:
             self.overlays[overlay.id] = overlay
         return overlay
+
+    def in_use(self) -> list[Overlay]:
+        """Grafismos ligados a algum botão do ecrã aberto, mais os que estão no ar (ex.: automáticos)."""
+        ids = None
+        if self.in_use_fn is not None:
+            try:
+                ids = set(self.in_use_fn())
+            except Exception:   # ecrã a fechar: ficam só os que estão no ar
+                ids = set()
+        with self._lock:
+            ovs = list(self.overlays.values())
+        return [o for o in ovs if ids is None or o.id in ids or o.is_on]
 
     def get(self, oid: str) -> Overlay | None:
         return self.overlays.get(oid)

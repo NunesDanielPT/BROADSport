@@ -5,6 +5,7 @@ Mostra numa grelha:
   - ENTRADA: o vídeo limpo;
   - cada grafismo do desporto aberto como fica no ar, MESMO QUE NÃO ESTEJA —
     para o operador/realizador ver se os dados estão certos antes do TAKE.
+Só aparecem grafismos ligados a um botão do ecrã aberto (ou que estejam no ar).
 O que aparece (e a ordem) escolhe-se em Saídas ▸ "Escolher o que aparece no multiview…" ou por jogo
 (settings.multiview.items; vazio = tudo).
 Os que estão no ar têm moldura vermelha e "NO AR".
@@ -74,7 +75,8 @@ class MultiviewWindow(QWidget):
 
     def tiles(self) -> list[tuple[str, object]]:
         items = list(getattr(self.engine.settings.multiview, "items", []) or [])
-        ovs = self.engine.overlays.overlays
+        # só grafismos ligados a um botão (ou no ar): o que não se usa nunca aparece
+        ovs = {o.id: o for o in self.engine.overlays.in_use()}
         if items:      # o operador escolheu o que quer ver (e a ordem)
             out = []
             for tid in items:

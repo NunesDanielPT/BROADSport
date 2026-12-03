@@ -16,7 +16,8 @@ FIXED = [("pgm", "PGM (o que está a sair)"), ("input", "ENTRADA (vídeo limpo)"
 
 
 def available_tiles(engine) -> list[tuple[str, str]]:
-    ovs = sorted(engine.overlays.overlays.values(), key=lambda o: (-o.layer, o.name))
+    """PGM, ENTRADA e os grafismos ligados a botões do ecrã aberto (os outros não se podem escolher)."""
+    ovs = sorted(engine.overlays.in_use(), key=lambda o: (-o.layer, o.name))
     return FIXED + [(o.id, o.name) for o in ovs]
 
 
@@ -27,7 +28,8 @@ class MultiviewChooser(QDialog):
         self.resize(520, 640)
         lay = QVBoxLayout(self)
         lay.addWidget(label("Marque o que quer ver no multiview. A ordem da lista é a ordem no ecrã "
-                            "(▲ ▼ para mudar).", "Muted", wrap=True))
+                            "(▲ ▼ para mudar). Só aparecem os grafismos ligados a um botão do desporto aberto.",
+                            "Muted", wrap=True))
         self.list = QListWidget()
         tiles = available_tiles(engine)
         names = dict(tiles)
