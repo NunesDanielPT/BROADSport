@@ -12,10 +12,12 @@ preparar-se o dia inteiro de manhã.
 
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLineEdit, QRadioButton, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import (QComboBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
+                               QRadioButton, QVBoxLayout, QWidget)
 
-from broadsport.ui.widgets import label
+from broadsport.ui.widgets import button, label
 
 from ..data.database import TennisDatabase
 from .player_picker import PlayerPicker
@@ -63,9 +65,27 @@ class MatchSetupForm(QWidget):
         for w in (self.court, self.scheduled):
             w.textChanged.connect(self._emit)
         f.addRow("Torneio", self.tournament)
+        # logótipo do evento (fica guardado no torneio: todos os jogos do OPEN BELÉM usam o mesmo)
+        row = QHBoxLayout()
+        self.logo_view = QLabel()
+        self.logo_view.setFixedSize(150, 60)
+        self.logo_view.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.logo_view.setStyleSheet("border: 1px dashed #3A4556; border-radius: 4px;")
+        row.addWidget(self.logo_view)
+        row.addWidget(button("Escolher logótipo…", self._pick_logo,
+                             tooltip="PNG com transparência fica melhor. Aparece no P vs P, no torneio/ronda "
+                                     "e nos seus grafismos (camada LOGO)."))
+        row.addWidget(button("✕", self._clear_logo, tooltip="Tirar o logótipo"))
+        row.addStretch()
+        f.addRow("Logótipo do evento", _wrap(row))
+        self.tournament.currentTextChanged.connect(lambda *_: self._show_logo())
         f.addRow("Ronda", self.round)
         f.addRow("Campo", self.court)
         f.addRow("Hora / ordem", self.scheduled)
+        self.gfx_preset = QComboBox()
+        self.gfx_preset.setToolTip("Ao ir para o LIVE, os botões passam a usar os grafismos deste preset")
+        self.gfx_preset.currentIndexChanged.connect(self._emit)
+        f.addRow("Preset de grafismo", self.gfx_preset)
         lay.addWidget(g)
 
         g = QGroupBox("Formato e início")
@@ -99,6 +119,7 @@ class MatchSetupForm(QWidget):
         lay.addWidget(g)
         lay.addStretch()
         self.reload_tournaments()
+        self._show_logo()
 
     def reload_tournaments(self):
         current = self.tournament.currentText()
@@ -118,9 +139,14 @@ class MatchSetupForm(QWidget):
             for w, v in zip(self.seed, seeds):
                 w.setText(v)
             self.tournament.setCurrentText(setup.get("tournament", ""))
+            self._show_logo()
             self.round.setCurrentText(setup.get("round", ""))
             self.court.setText(setup.get("court", ""))
             self.scheduled.setText(setup.get("scheduled", ""))
+            gp = setup.get("graphics_preset", "")
+            if gp and self.gfx_preset.findData(gp) < 0:
+                self.gfx_preset.addItem(f"⚠ {gp}", gp)
+            self.gfx_preset.setCurrentIndex(max(0, self.gfx_preset.findData(gp)))
             i = self.preset.findData(setup.get("preset") or self.default_preset)
             self.preset.setCurrentIndex(max(0, i))
             (self.first_a if setup.get("first_server", 0) == 0 else self.first_b).setChecked(True)
@@ -133,6 +159,36 @@ class MatchSetupForm(QWidget):
         finally:
             self._loading = False
 
+    # -- logótipo ----------------------------------------------------------------------
+    def _show_logo(self):
+        path = self.db.tournament_logo(self.tournament.currentText().strip())
+        pix = QPixmap(path) if path else QPixmap()
+        if pix.isNull():
+            self.logo_view.setPixmap(QPixmap())
+            self.logo_view.setText("sem logótipo")
+        else:
+            self.logo_view.setPixmap(pix.scaled(self.logo_view.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                                                Qt.TransformationMode.SmoothTransformation))
+
+    def _pick_logo(self):
+        name = self.tournament.currentText().strip()
+        if not name:
+            self.logo_view.setText("escreva o torneio")
+            return
+        path, _ = QFileDialog.getOpenFileName(self, f"Logótipo — {name}", "",
+                                              "Imagens (*.png *.jpg *.jpeg *.svg *.webp *.bmp)")
+        if path:
+            self.db.set_tournament_logo(name, path)
+            self._show_logo()
+            self._emit()
+
+    def _clear_logo(self):
+        name = self.tournament.currentText().strip()
+        if name:
+            self.db.set_tournament_logo(name, "")
+            self._show_logo()
+            self._emit()
+
     def setup(self) -> dict:
         return {
             "seeds": [s.text().strip() for s in self.seed],
@@ -140,6 +196,7 @@ class MatchSetupForm(QWidget):
             "round": self.round.currentText().strip(),
             "court": self.court.text().strip(),
             "scheduled": self.scheduled.text().strip(),
+            "graphics_preset": self.gfx_preset.currentData() or "",
             "preset": self.preset.currentData(),
             "first_server": 0 if self.first_a.isChecked() else 1,
             "a_near": self.near_a.isChecked(),
@@ -147,6 +204,16 @@ class MatchSetupForm(QWidget):
             "referee_role": self.referee_role.text().strip(),
             "commentators": [self.c1.text().strip(), self.c2.text().strip()],
         }
+
+    def set_graphics_presets(self, names: list[str]):
+        cur = self.gfx_preset.currentData() or ""
+        self.gfx_preset.blockSignals(True)
+        self.gfx_preset.clear()
+        self.gfx_preset.addItem("(o que estiver escolhido no separador Grafismos)", "")
+        for n in names:
+            self.gfx_preset.addItem(n, n)
+        self.gfx_preset.setCurrentIndex(max(0, self.gfx_preset.findData(cur)))
+        self.gfx_preset.blockSignals(False)
 
     def player_ids(self) -> tuple[int | None, int | None]:
         return self.pick[0].player.get("id"), self.pick[1].player.get("id")

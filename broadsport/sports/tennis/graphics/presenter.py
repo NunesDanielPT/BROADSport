@@ -81,6 +81,9 @@ class TennisPresenter:
         mu = self.mgr.get("matchup")
         if mu:
             mu.update_data(player_a=self.players[0], player_b=self.players[1], h2h=self.h2h, **self.event)
+        pvp = self.mgr.get("pvp")
+        if pvp:
+            pvp.update_data(player_a=self.players[0], player_b=self.players[1], seeds=self.seeds, **self.event)
         hm = self.mgr.get("heatmap")
         if hm:
             hm.update_data(names=names, **self.movement)
@@ -151,6 +154,8 @@ def template_context(pres: "TennisPresenter", m: TennisMatch, side: int = 0) -> 
     sc["highlight"] = f"{hl[0]} {names[hl[1]]}" if hl else ""
     ctx["score"] = sc
     ctx["event"] = dict(pres.event)
+    ctx["event"]["vs"] = "" if pres.event.get("logo") else "VS"     # "VS" só quando não há logótipo
+    ctx["score"]["title"] = TennisPresenter._result_title(m)
     ctx["duration"] = pres.duration_text()
     try:
         from ..engine.stats import PlayerStats, stat_table

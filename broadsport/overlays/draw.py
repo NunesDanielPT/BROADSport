@@ -157,6 +157,20 @@ def photo(p: QPainter, rect: QRectF, path: str | None, theme: Theme, radius: flo
     return True
 
 
+def logo(p: QPainter, rect: QRectF, path: str | None) -> bool:
+    """Logótipo inteiro dentro do retângulo (sem cortar), centrado. Sem imagem não desenha nada."""
+    img = _load_image(path) if path else None
+    if img is None:
+        return False
+    scale = min(rect.width() / img.width(), rect.height() / img.height())
+    w, h = img.width() * scale, img.height() * scale
+    p.save()
+    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    p.drawImage(QRectF(rect.center().x() - w / 2, rect.center().y() - h / 2, w, h), img)
+    p.restore()
+    return True
+
+
 def comparison_bar(p: QPainter, rect: QRectF, a: float, b: float, theme: Theme) -> None:
     """Barra dividida A|B proporcional aos valores (para a tabela de estatísticas)."""
     total = a + b

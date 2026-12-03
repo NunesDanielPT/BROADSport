@@ -112,7 +112,8 @@ class Canvas(QLabel):
 
 
 class TemplateEditor(QDialog):
-    def __init__(self, parent=None, sport: str = "any", theme_name: str = "default", context: dict | None = None):
+    def __init__(self, parent=None, sport: str = "any", theme_name: str = "default", context: dict | None = None,
+                 select: str | None = None):
         super().__init__(parent)
         self.setWindowTitle("Editor de grafismos")
         self.resize(1500, 900)
@@ -230,7 +231,7 @@ class TemplateEditor(QDialog):
 
         self._anim_timer = QTimer(self)
         self._anim_timer.timeout.connect(self._anim_step)
-        self._reload_list()
+        self._reload_list(select)
 
     # -- lista ------------------------------------------------------------------------
     def _reload_list(self, select: str | None = None):

@@ -24,8 +24,10 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen
 
 from broadsport.overlays.base import Overlay
+from broadsport.overlays.draw import logo as draw_logo
 from broadsport.overlays.draw import (ALIGN_C, ALIGN_L, ALIGN_R, comparison_bar, country_chip, fit_font, panel,
                                       photo, serve_dot, text, text_width)
+from broadsport.overlays.draw import draw_flag, flag_path
 from broadsport.overlays.theme import Theme
 
 W = QFont.Weight
@@ -152,14 +154,18 @@ class TournamentBug(Overlay):
         sub = " · ".join(x for x in (d.get("round", ""), d.get("court", "")) if x)
         x, y = t.pos("tournament_bug", w, h, (95, 6))
         f1, f2 = t.font(24 * s, W.Bold), t.font(18 * s, W.Normal)
-        bw = max(text_width(title, f1), text_width(sub, f2)) + 36 * s
         bh = (70 if sub else 44) * s
+        lw = bh * 1.5 if d.get("logo") else 0          # logótipo do evento à esquerda
+        bw = max(text_width(title, f1), text_width(sub, f2)) + 36 * s + lw
         r = QRectF(x - bw, y, bw, bh)
         panel(p, r, t.color("panel"), 6 * s)
         panel(p, QRectF(r.left(), r.top(), 6 * s, r.height()), t.color("accent"))
-        text(p, QRectF(r.left() + 18 * s, r.top() + 6 * s, bw - 24 * s, 34 * s), title, f1, t.color("text"))
+        if lw:
+            draw_logo(p, QRectF(r.left() + 12 * s, r.top() + 6 * s, lw - 12 * s, bh - 12 * s), d["logo"])
+        tx = r.left() + 18 * s + lw
+        text(p, QRectF(tx, r.top() + 6 * s, bw - 24 * s - lw, 34 * s), title, f1, t.color("text"))
         if sub:
-            text(p, QRectF(r.left() + 18 * s, r.top() + 38 * s, bw - 24 * s, 26 * s), sub, f2, t.color("text_muted"))
+            text(p, QRectF(tx, r.top() + 38 * s, bw - 24 * s - lw, 26 * s), sub, f2, t.color("text_muted"))
 
 
 # ---------------------------------------------------------------------------
@@ -278,7 +284,10 @@ class MatchupCard(Overlay):
             rows.append(("CONFRONTOS", str(h2h[0]), str(h2h[1])))
         cx0, cx1 = r.left() + 30 * s + ph_w + 20 * s, r.right() - 30 * s - ph_w - 20 * s
         cy = r.top() + 100 * s
-        rh = min(56 * s, (bh - 140 * s) / max(1, len(rows)))
+        if d.get("logo"):    # logótipo do evento ao centro, por cima da comparação
+            if draw_logo(p, QRectF(cx0, r.top() + 72 * s, cx1 - cx0, 90 * s), d["logo"]):
+                cy += 80 * s
+        rh = min(56 * s, (r.bottom() - 40 * s - cy) / max(1, len(rows)))
         for label, va, vb in rows:
             row = QRectF(cx0, cy, cx1 - cx0, rh - 8 * s)
             panel(p, row, t.color("panel_alt"), 4 * s)
@@ -286,6 +295,51 @@ class MatchupCard(Overlay):
             text(p, row, label, t.font(17 * s, W.DemiBold), t.color("accent"), ALIGN_C)
             text(p, row.adjusted(0, 0, -16 * s, 0), vb, t.font(26 * s, W.Bold), t.color("text"), ALIGN_R)
             cy += rh
+
+
+class PlayerVsPlayer(Overlay):
+    """Barra em baixo: jogador A à esquerda, logótipo do evento ao meio, jogador B à direita,
+    cada um com bandeira e nacionalidade. Sem logótipo aparece "VS"."""
+
+    id = "pvp"
+    name = "Player vs Player"
+    layer = 30
+    group = "lower"
+
+    def draw(self, p, w, h, t, s):
+        from ..data.countries import country_name
+
+        d = self.data
+        bw, bh = 1560 * s, 170 * s
+        r = QRectF((w - bw) / 2, h - bh - 70 * s, bw, bh)
+        panel(p, r, t.color("panel"), 10 * s)
+        mid = 260 * s
+        centre = QRectF(r.center().x() - mid / 2, r.top() - 20 * s, mid, bh + 40 * s)
+        panel(p, centre, t.color("primary_light"), 10 * s)
+        if not draw_logo(p, centre.adjusted(18 * s, 18 * s, -18 * s, -18 * s), d.get("logo")):
+            text(p, centre, "VS", t.font(64 * s, W.Black), t.color("accent"), ALIGN_C)
+        side_w = (bw - mid) / 2 - 40 * s
+        fw, fh = 96 * s, 64 * s
+        for side, pl in ((0, d.get("player_a") or {}), (1, d.get("player_b") or {})):
+            name = f"{pl.get('first_name', '')} {pl.get('last_name', '')}".strip().upper() or ("JOGADOR A", "JOGADOR B")[side]
+            nat = (country_name(pl.get("country_code"), pl.get("nationality")) or pl.get("country_code") or "").upper()
+            seed = (d.get("seeds") or ["", ""])[side]
+            if side == 0:
+                flag = QRectF(r.left() + 30 * s, r.center().y() - fh / 2, fw, fh)
+                tx = QRectF(flag.right() + 24 * s, r.top() + 26 * s, side_w - fw - 30 * s, 70 * s)
+                align = ALIGN_L
+            else:
+                flag = QRectF(r.right() - 30 * s - fw, r.center().y() - fh / 2, fw, fh)
+                tx = QRectF(r.right() - 30 * s - fw - 24 * s - (side_w - fw - 30 * s), r.top() + 26 * s,
+                            side_w - fw - 30 * s, 70 * s)
+                align = ALIGN_R
+            fp = flag_path(pl.get("country_code", ""))
+            if not (fp and draw_flag(p, flag, fp, 4 * s)):
+                country_chip(p, flag, pl.get("country_code", ""), t)
+            label = f"[{seed}] {name}" if seed and side == 1 else (f"{name} [{seed}]" if seed else name)
+            text(p, tx, label, fit_font(t, label, tx.width(), 52 * s, W.Bold), t.color("text"), align)
+            text(p, QRectF(tx.left(), tx.bottom() + 4 * s, tx.width(), 40 * s), nat,
+                 t.font(28 * s, W.DemiBold), t.color("accent"), align)
 
 
 # ---------------------------------------------------------------------------
@@ -542,5 +596,5 @@ class ServeSpeed(Overlay):
              t.font(34 * s, W.Bold), t.color("text"))
 
 
-ALL_OVERLAYS = [TennisScorebug, TennisHighlightBanner, TournamentBug, PlayerIntro, MatchupCard, StatsTable,
+ALL_OVERLAYS = [TennisScorebug, TennisHighlightBanner, TournamentBug, PlayerIntro, MatchupCard, PlayerVsPlayer, StatsTable,
                 CourtHeatmap, ResultCard, MessageBanner, ServeSpeed]

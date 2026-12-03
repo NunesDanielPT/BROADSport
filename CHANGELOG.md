@@ -1,5 +1,14 @@
 # BROADSport — novidades
 
+## 0.1.11
+
+- Novo grafismo **Player vs Player**: jogador A à esquerda, logótipo do evento ao meio (ou "VS"), jogador B à direita, com bandeiras e nacionalidades
+- **Logótipo do evento** (ex.: OPEN BELÉM) na preparação do jogo; aparece no Player vs Player, na apresentação do encontro, no torneio/ronda e nos seus grafismos (camada LOGO)
+- **Trocar o grafismo de qualquer botão** pelo seu (GTZIP, PSD ou feito no editor): na Preparação ▸ Grafismos ou com o botão direito no Live; os nomes, fotos, bandeiras, rankings, logótipo… continuam a vir da base de dados pelo nome das camadas (NOME A, FOTO B, LOGO, RONDA…)
+- **Editar** os grafismos do BROADSport: cria uma versão editável (cores, letra, posições, animações) e abre no editor
+- **Presets de grafismo**: guardar e carregar conjuntos de escolhas (um por evento); cada jogo pode ter o seu
+- Calibração do tracking passou para a Preparação (separador Tracking)
+
 ## 0.1.10
 
 - Corrigido o erro "Internal C++ object (QTimer) already deleted" que aparecia ao guardar as definições depois de abrir a aba Testes ou um desporto

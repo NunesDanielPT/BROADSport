@@ -47,6 +47,8 @@ class TennisWorkspace(QWidget):
         self.prep = PrepView(engine, self.db, sport_id, self.presets, default_preset)
         self.live = LiveView(engine, self.db, sport_id, self.presets)
         self.prep.go_live.connect(self.go_live)
+        self.prep.overrides_changed.connect(self.live.apply_overrides)
+        self.prep.calibrated.connect(self.live.set_calibration)
         self.live.back.connect(self.back_to_prep)
         self.live.on_air_changed.connect(self._on_air_changed)
         self.stack = QStackedWidget()

@@ -14,7 +14,7 @@ Cada alteração grava logo na base de dados (não há botão "Guardar"). A aba 
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QListWidget, QListWidgetItem, QMessageBox, QScrollArea,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QGridLayout, QGroupBox, QHBoxLayout, QListWidget, QListWidgetItem, QMessageBox, QScrollArea,
                                QSplitter, QTabWidget, QVBoxLayout, QWidget)
 
 from broadsport.overlays.base import OverlayManager
@@ -23,6 +23,9 @@ from broadsport.ui.widgets import button, label
 
 from ..data.database import TennisDatabase, player_short
 from ..engine.scoring import TennisMatch
+from ..graphics import buttons as gbtn
+from ..graphics.buttons import BUTTONS, assign
+from ..graphics.starters import STARTERS, create_editable
 from ..graphics.presenter import TennisPresenter, template_context
 from .database_tab import DatabaseTab
 from .match_setup import MatchSetupForm
@@ -32,6 +35,8 @@ STATUS_TXT = {"live": "● AO VIVO", "prepared": "", "finished": "✓ terminado"
 
 class PrepView(QWidget):
     go_live = Signal(str)        # uid do jogo a pôr no ar
+    overrides_changed = Signal()  # mudou o grafismo de algum botão
+    calibrated = Signal(object)   # nova calibração do campo (tracking)
 
     def __init__(self, engine, db: TennisDatabase, sport_id: str, presets: dict, default_preset: str):
         super().__init__()
@@ -63,6 +68,7 @@ class PrepView(QWidget):
         self.db_tab = DatabaseTab(db, sport_id)
         self.tabs.addTab(self.db_tab, "Base de dados")
         self.tabs.addTab(self._build_graphics_tab(), "Grafismos")
+        self.tabs.addTab(self._build_tracking_tab(), "Tracking")
         self.tests = TestsPage(engine)
         self.tabs.addTab(self.tests, "Testes")
         self.tabs.currentChanged.connect(self._tab_changed)
@@ -236,14 +242,173 @@ class PrepView(QWidget):
     def _build_graphics_tab(self) -> QWidget:
         w = QWidget()
         lay = QVBoxLayout(w)
-        lay.addWidget(label(
-            "Os grafismos personalizados (templates, PSD, GTZIP do vMix) desenham-se e animam-se no editor. "
-            "O editor abre com os dados do jogo selecionado na lista, para ver já os nomes, bandeiras e fotos "
-            "certos.\n\nO marcador, apresentações, estatísticas, etc. usam os dados preparados na aba “Jogo”.",
+
+        g = QGroupBox("Presets de grafismo (ex.: um por evento)")
+        gl = QHBoxLayout(g)
+        self.preset_combo = QComboBox()
+        self.preset_combo.setMinimumWidth(260)
+        gl.addWidget(self.preset_combo, 1)
+        gl.addWidget(button("Carregar", self._load_preset, "Primary",
+                            tooltip="Põe nos botões os grafismos guardados neste preset"))
+        gl.addWidget(button("Guardar como novo…", self._save_preset_as))
+        gl.addWidget(button("Atualizar", self._update_preset, tooltip="Grava as escolhas atuais neste preset"))
+        gl.addWidget(button("Apagar", self._delete_preset, "Danger"))
+        lay.addWidget(g)
+
+        g = QGroupBox("Que grafismo sai em cada botão")
+        gl = QVBoxLayout(g)
+        gl.addWidget(label(
+            "Escolha um grafismo seu (importado de GTZIP / PSD ou feito no editor) para substituir o do "
+            "BROADSport, ou carregue em “Editar” para criar uma versão editável do original (cores, letra, "
+            "posições, animações). Os dados continuam a vir da base de dados pelo NOME das camadas: "
+            "NOME A, NOME B, FOTO A, BANDEIRA B, PAÍS A, RANKING B, IDADE A, ALTURA, PESO, TREINADOR, "
+            "CABEÇA DE SÉRIE, H2H A, LOGO (logótipo do evento), TORNEIO, RONDA, CAMPO, RESULTADO, ÁRBITRO, "
+            "COMENTADOR 1, MENSAGEM, VELOCIDADE… Camadas com {campos} escritos à mão também funcionam.",
             "Muted", wrap=True))
-        lay.addWidget(button("Abrir editor de grafismos…", self.open_editor, "Primary"))
+        grid = QGridLayout()
+        self.override_combo: dict[str, QComboBox] = {}
+        for i, (oid, title) in enumerate(BUTTONS):
+            grid.addWidget(label(title), i, 0)
+            cb = QComboBox()
+            cb.currentIndexChanged.connect(lambda _i, o=oid: self._override_changed(o))
+            self.override_combo[oid] = cb
+            grid.addWidget(cb, i, 1)
+            eb = button("Editar…", lambda _=False, o=oid: self._edit_button(o),
+                        tooltip="Abre o grafismo deste botão no editor (cria uma versão editável se for o original)")
+            grid.addWidget(eb, i, 2)
+        grid.setColumnStretch(1, 1)
+        gl.addLayout(grid)
+        gl.addWidget(label("Estatísticas e mapa de calor: tabelas desenhadas pelo programa — pode trocá-las por um "
+                           "grafismo seu (campos stats.*), mas não há versão editável automática.", "Muted",
+                           wrap=True))
+        self.override_msg = label("", "Muted", wrap=True)
+        gl.addWidget(self.override_msg)
+        lay.addWidget(g)
+        row = QHBoxLayout()
+        row.addWidget(button("Abrir editor de grafismos…", self.open_editor, "Primary"))
+        row.addWidget(label("abre com os dados do jogo selecionado (nomes, fotos, bandeiras, logótipo)", "Muted"))
+        row.addStretch()
+        lay.addLayout(row)
         lay.addStretch()
+        sa = QScrollArea()
+        sa.setWidgetResizable(True)
+        sa.setWidget(w)
+        self._fill_overrides()
+        return sa
+
+    def _fill_overrides(self):
+        from broadsport.overlays.templates import list_templates
+
+        names = [t.name for t in list_templates(self.sport_id)]
+        cur = self.engine.settings.graphics_overrides
+        for oid, cb in self.override_combo.items():
+            chosen = cur.get(f"{self.sport_id}:{oid}", "")
+            cb.blockSignals(True)
+            cb.clear()
+            cb.addItem("Original do BROADSport", "")
+            for n in names:
+                cb.addItem(f"★ {n}", n)
+            if chosen and chosen not in names:
+                cb.addItem(f"⚠ {chosen} (não encontrado)", chosen)
+            cb.setCurrentIndex(max(0, cb.findData(chosen)))
+            cb.blockSignals(False)
+        self._fill_presets()
+
+    def _override_changed(self, oid: str):
+        name = self.override_combo[oid].currentData() or ""
+        linked = assign(self.engine.settings, self.sport_id, oid, name)
+        self.override_msg.setText(f"“{name}”: {linked} camadas ligadas sozinhas à base de dados." if linked else "")
+        self.overrides_changed.emit()
+
+    def _edit_button(self, oid: str):
+        name = self.override_combo[oid].currentData() or ""
+        if not name:
+            tpl = create_editable(oid, self.sport_id)
+            if tpl is None:
+                QMessageBox.information(self, "Editar", "Este grafismo não tem versão editável automática.\n"
+                                        "Pode fazer um seu no editor e escolhê-lo para este botão.")
+                return
+            name = tpl.name
+            assign(self.engine.settings, self.sport_id, oid, name)
+            self.overrides_changed.emit()
+        self.open_editor(select=name)
+
+    # -- presets ------------------------------------------------------------------------
+    def _fill_presets(self):
+        st = self.engine.settings
+        active = st.active_overlay_preset.get(self.sport_id, "")
+        self.preset_combo.blockSignals(True)
+        self.preset_combo.clear()
+        names = sorted(gbtn.presets(st, self.sport_id))
+        if not names:
+            self.preset_combo.addItem("(ainda sem presets)", "")
+        for n in names:
+            self.preset_combo.addItem(n, n)
+        self.preset_combo.setCurrentIndex(max(0, self.preset_combo.findData(active)))
+        self.preset_combo.blockSignals(False)
+        self.form.set_graphics_presets(names)
+
+    def _load_preset(self):
+        name = self.preset_combo.currentData()
+        if name and gbtn.load_preset(self.engine.settings, self.sport_id, name):
+            self._fill_overrides()
+            self.override_msg.setText(f"Preset “{name}” carregado.")
+            self.overrides_changed.emit()
+
+    def _save_preset_as(self):
+        from PySide6.QtWidgets import QInputDialog
+
+        name, ok = QInputDialog.getText(self, "Guardar preset", "Nome do preset (ex.: OPEN BELÉM):",
+                                        text=self.form.tournament.currentText().strip())
+        if ok and name.strip():
+            gbtn.save_preset(self.engine.settings, self.sport_id, name.strip())
+            self.engine.settings.active_overlay_preset[self.sport_id] = name.strip()
+            self._fill_presets()
+            self.override_msg.setText(f"Preset “{name.strip()}” guardado.")
+
+    def _update_preset(self):
+        name = self.preset_combo.currentData()
+        if name:
+            gbtn.save_preset(self.engine.settings, self.sport_id, name)
+            self.override_msg.setText(f"Preset “{name}” atualizado com as escolhas atuais.")
+
+    def _delete_preset(self):
+        name = self.preset_combo.currentData()
+        if name and QMessageBox.question(self, "Apagar preset", f"Apagar o preset “{name}”?\n"
+                                         "(os grafismos em si não são apagados)") == QMessageBox.StandardButton.Yes:
+            gbtn.delete_preset(self.engine.settings, self.sport_id, name)
+            self._fill_presets()
+
+    # -- tracking -----------------------------------------------------------------------
+    def _build_tracking_tab(self) -> QWidget:
+        from broadsport.tracking.court import Calibration
+
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.addWidget(label("Calibração do campo", "H2"))
+        lay.addWidget(label(
+            "Com a câmara já no enquadramento do jogo, clique nos 4 cantos do campo. Fica guardada para os "
+            "jogos seguintes (só é preciso repetir se a câmara mudar). No LIVE liga-se e desliga-se o tracking, "
+            "pausa-se e zera-se; a calibração faz-se aqui.", "Muted", wrap=True))
+        row = QHBoxLayout()
+        row.addWidget(button("Calibrar campo…", self._calibrate, "Primary"))
+        self.cal_status = label("", "Muted")
+        row.addWidget(self.cal_status, 1)
+        lay.addLayout(row)
+        lay.addStretch()
+        self._show_cal(Calibration.load(self.sport_id))
         return w
+
+    def _show_cal(self, cal):
+        self.cal_status.setText("✔ Campo calibrado" if cal.valid else "⚠ Campo por calibrar")
+
+    def _calibrate(self):
+        from .calibration_dialog import CalibrationDialog
+
+        dlg = CalibrationDialog(self.engine, self.sport_id, self)
+        if dlg.exec():
+            self._show_cal(dlg.calibration)
+            self.calibrated.emit(dlg.calibration)
 
     def preview_context(self, side: int = 0) -> dict:
         """Contexto dos campos {player.*}, {score.*}... com os dados do jogo selecionado (sem ir para o ar)."""
@@ -252,18 +417,23 @@ class PrepView(QWidget):
         s = self.form.setup()
         pres.seeds = s["seeds"]
         pres.event = {k: s[k] for k in ("tournament", "round", "court")}
+        pres.event["logo"] = self.db.tournament_logo(s["tournament"])
         fmt = self.presets.get(s["preset"]) or next(iter(self.presets.values()))
         return template_context(pres, TennisMatch(fmt, s["first_server"], s["a_near"]), side)
 
-    def open_editor(self):
+    def open_editor(self, select: str | None = None):
         from broadsport.ui.template_editor import TemplateEditor
 
         TemplateEditor(self, sport=self.sport_id, theme_name=self.engine.settings.theme,
-                       context=self.preview_context()).exec()
+                       context=self.preview_context(), select=select or None).exec()
+        self._fill_overrides()          # pode ter importado / criado grafismos novos
+        self.overrides_changed.emit()
 
     def _tab_changed(self, i: int):
         if self.tabs.widget(i) is self.db_tab:
             self.db_tab.fill_matches()
+        elif self.tabs.tabText(i) == "Grafismos":
+            self._fill_overrides()
 
     # =====================================================================
     # Ir para o LIVE

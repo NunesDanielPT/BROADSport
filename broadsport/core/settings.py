@@ -131,6 +131,11 @@ class AppSettings:
     check_updates: bool = True
     last_sport: str = ""
     session: SessionSettings = field(default_factory=SessionSettings)
+    # botões com o grafismo do utilizador: {"tennis:matchup": "PLAYER VS PLAYER"}
+    graphics_overrides: dict = field(default_factory=dict)
+    # conjuntos guardados dessas escolhas: {"tennis": {"OPEN BELÉM": {"pvp": "PLAYER VS PLAYER", ...}}}
+    overlay_presets: dict = field(default_factory=dict)
+    active_overlay_preset: dict = field(default_factory=dict)   # {"tennis": "OPEN BELÉM"}
 
 
 # ---------------------------------------------------------------------------

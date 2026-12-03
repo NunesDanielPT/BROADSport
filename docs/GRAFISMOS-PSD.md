@@ -71,6 +71,35 @@ No editor: **Importar GTZIP (vMix)…** e escolher o ficheiro feito no GT Design
 
 A lista exata de um template aparece na tabela de campos do editor.
 
+## 3b. Pôr o SEU grafismo num botão (ténis / padel)
+
+Preparação ▸ separador **Grafismos** ▸ *Que grafismo sai em cada botão*: para cada botão do LIVE
+(Marcador, Torneio, Apresentação do jogador, **Player vs Player**, Apresentação do encontro, Resultado,
+Mensagem, Árbitro, Comentadores, OBVAN, Drone…) escolha *Original do BROADSport* ou um grafismo seu.
+No LIVE também dá: **botão direito** em cima do botão. Botões com grafismo seu aparecem com ★.
+
+Ao escolher, as camadas são ligadas à base de dados **pelo nome** (o texto original fica como fallback):
+
+| Nome da camada | Vem de |
+|---|---|
+| NOME A / NOME B (ou NOME 1 / 2) | nome do jogador A / B |
+| FOTO A, BANDEIRA B, PAÍS A, IDADE B, ALTURA A, PESO B, RANKING A, TREINADOR B… | ficha do jogador |
+| CABEÇA DE SÉRIE A, H2H A / H2H B | preparação do jogo / confrontos diretos |
+| LOGO (LOGOTIPO, LOGO EVENTO) | logótipo do evento (Preparação ▸ Jogo ▸ Logótipo do evento) |
+| TORNEIO, RONDA, CAMPO | preparação do jogo |
+| RESULTADO, DURAÇÃO | marcador |
+| ÁRBITRO, FUNÇÃO ÁRBITRO, COMENTADOR 1 / 2, OBVAN | produção |
+| MENSAGEM, SUBTEXTO, VELOCIDADE | o que o operador escreve no botão |
+
+**Editar…** ao lado de cada botão: se estiver no original, cria uma *versão editável* (template com as
+mesmas informações: `sports/tennis/graphics/starters.py`) e abre-a no editor — cores, letra, posições,
+animações, imagens de fundo. Estatísticas e mapa de calor são tabelas do programa: podem ser trocadas
+por um grafismo seu (campos `stats.*`), mas não têm versão editável automática.
+
+**Presets**: *Guardar como novo…* grava as escolhas de todos os botões com um nome (ex.: OPEN BELÉM);
+*Carregar* volta a pô-las. Cada jogo pode ter o seu preset (Preparação ▸ Jogo ▸ Preset de grafismo),
+aplicado sozinho ao ir para o LIVE. Guardado em `settings.json` (`overlay_presets`).
+
 ## 4. Por código
 
 Cada template é uma pasta em `%APPDATA%\BROADSport\grafismos\<nome>\` com `template.json`,

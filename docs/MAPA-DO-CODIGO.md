@@ -46,6 +46,7 @@ Grafismos personalizados por template (no estilo do GT Title do vMix).
 | `animation.py` | Animações das camadas: curvas (ease), progresso no tempo e efeitos. |
 | `fields.py` | Campos {…} dos templates: ligar texto e imagens aos dados do jogo. |
 | `model.py` | Modelo de um template: Template (o grafismo) e Layer (cada camada). |
+| `override.py` | Trocar o grafismo de um botão pelo grafismo do utilizador. |
 | `render.py` | Desenhar um template no ar: TemplateOverlay (linha de tempo do TAKE/CLEAR) e draw_layer (cada camada). |
 
 ## `broadsport/overlays/templates/importers/`
@@ -163,8 +164,10 @@ Grafismos do ténis (overlays.py) e a ponte entre o jogo e os grafismos (present
 
 | Ficheiro | Para que serve |
 |---|---|
+| `buttons.py` | Botões do ténis/padel cujo grafismo pode ser trocado por um grafismo do utilizador. |
 | `overlays.py` | Grafismos do ténis: marcador, apresentações, estatísticas, mapa de calor, resultado, mensagens. |
 | `presenter.py` | Ponte entre o jogo e os grafismos: transforma o estado do encontro nos dados de cada overlay. |
+| `starters.py` | Versões EDITÁVEIS dos grafismos do ténis/padel. |
 
 ## `broadsport/sports/tennis/ui/`
 

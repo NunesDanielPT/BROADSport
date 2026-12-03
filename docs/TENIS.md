@@ -15,10 +15,13 @@ torneio, campo, formato, árbitro e comentadores do jogo selecionado), *Duplicar
 
 - **Jogo** — jogadores (sugestões da base de dados; *ATP* importa ficha + foto; *✎* abre a ficha),
   cabeças de série, torneio, ronda, campo, hora, formato (ATP/WTA 3 sets, Grand Slam, pares, padel…),
-  quem serve primeiro, quem começa do lado da câmara (tracking), **árbitro e comentadores deste jogo**.
+  quem serve primeiro, quem começa do lado da câmara (tracking), **árbitro e comentadores deste jogo**,
+  **logótipo do evento** (fica no torneio: todos os jogos do OPEN BELÉM usam-no) e preset de grafismo.
   Grava sozinho a cada alteração.
 - **Base de dados** — jogadores, encontros, exportar/importar.
-- **Grafismos** — editor de templates / PSD / GTZIP, aberto com os dados do jogo selecionado.
+- **Grafismos** — que grafismo sai em cada botão (original ou seu), versões editáveis, presets e o
+  editor de templates / PSD / GTZIP (ver docs/GRAFISMOS-PSD.md, secção 3b).
+- **Tracking** — calibrar o campo (4 cantos). No LIVE só se liga/desliga, pausa e zera.
 - **Testes** — barras + mil ciclos. **Só existe aqui**: no LIVE não há forma de mandar teste por engano.
   Ao ir para o LIVE com o teste no ar, o programa pergunta se o desliga.
 
@@ -94,9 +97,9 @@ ela aparece na janela e completa-se como no Chrome; o programa continua sozinho.
 
 ## Tracking
 
-1. *Calibrar campo*: clicar nos 4 cantos exteriores do campo (linhas de pares) na imagem da câmara
+1. Preparação ▸ Tracking ▸ *Calibrar campo*: clicar nos 4 cantos exteriores do campo (linhas de pares) na imagem da câmara
    principal, pela ordem pedida.
-2. *Ativar tracking*. O preview mostra o contorno do campo e as caixas A/B.
+2. No LIVE, *Ativar tracking*. O preview mostra o contorno do campo e as caixas A/B.
 3. *Mapa de calor / distância* mostra onde cada jogador andou e quantos metros fez.
 
 Limitações atuais: precisa de câmara fixa (o plano geral da câmara principal); ignora o árbitro

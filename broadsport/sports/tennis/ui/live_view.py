@@ -20,9 +20,11 @@ import time
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QGridLayout, QGroupBox, QHBoxLayout, QLineEdit, QMessageBox,
+from PySide6.QtWidgets import (QMenu, QCheckBox, QComboBox, QGridLayout, QGroupBox, QHBoxLayout, QLineEdit, QMessageBox,
                                QScrollArea, QSpinBox, QSplitter, QVBoxLayout, QWidget)
 
+from broadsport.overlays.templates import list_templates
+from broadsport.overlays.templates.override import ButtonOverride, apply_overrides
 from broadsport.tracking.court import Calibration
 from broadsport.tracking.tracker import NetSportTracker
 from broadsport.ui.custom_graphics import CustomGraphicsPanel
@@ -33,8 +35,8 @@ from ..data.database import TennisDatabase
 from ..engine.scoring import A, B, PointKind, TennisMatch
 from ..engine.stats import STAT_SETS
 from ..graphics.overlays import ALL_OVERLAYS
+from ..graphics.buttons import BUTTON_IDS, assign, button_context
 from ..graphics.presenter import TennisPresenter, template_context
-from .calibration_dialog import CalibrationDialog
 
 log = logging.getLogger(__name__)
 
@@ -79,6 +81,14 @@ class LiveView(QWidget):
         split.setSizes([1150, 450])
         lay.addWidget(split, 1)
 
+        self.overrides: dict[str, str] = {}
+        for b in self.ov_buttons:
+            b.base_text = b.text()
+            if b.overlay_id in BUTTON_IDS:
+                b.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+                b.customContextMenuRequested.connect(lambda _pos, btn=b: self._button_menu(btn))
+        self.apply_overrides()
+
         self._shortcuts()
         self.mgr.listeners.append(self._overlays_changed)
         self.timer = QTimer(self)
@@ -117,6 +127,12 @@ class LiveView(QWidget):
         self.pres.h2h = self.db.head_to_head(pa["id"], pb["id"]) if pa.get("id") and pb.get("id") else None
         self.pres.seeds = list(s.get("seeds") or ["", ""])
         self.pres.event = {k: s.get(k, "") for k in ("tournament", "round", "court")}
+        self.pres.event["logo"] = self.db.tournament_logo(s.get("tournament", ""))
+        if s.get("graphics_preset"):
+            from ..graphics.buttons import load_preset
+
+            if load_preset(self.engine.settings, self.sport_id, s["graphics_preset"]):
+                self.apply_overrides()
         tracking = dict(row.get("tracking") or {})
         self.pres.started_at = tracking.pop("started_at", None)
         self.tracker.reset()
@@ -228,7 +244,8 @@ class LiveView(QWidget):
         self.intro_b_btn = OverlayButton("Apresentação jogador B", "player_intro", self.mgr, lambda: self._intro(B))
         self.ov_buttons.append(self.intro_b_btn)
         gl.addWidget(self.intro_b_btn)
-        add("Apresentação do encontro", "matchup", self._matchup)
+        add("Player vs Player", "pvp", self._matchup)
+        add("Apresentação do encontro (comparação)", "matchup", self._matchup)
         srow = QHBoxLayout()
         self.stat_set = QComboBox()
         self.stat_set.addItems(list(STAT_SETS))
@@ -290,7 +307,6 @@ class LiveView(QWidget):
         self.track_debug.setChecked(True)
         gl.addWidget(self.track_debug)
         row = QHBoxLayout()
-        row.addWidget(button("Calibrar campo", self._calibrate))
         self.track_pause = button("Pausar", self._toggle_pause)
         self.track_pause.setCheckable(True)
         row.addWidget(self.track_pause)
@@ -379,6 +395,10 @@ class LiveView(QWidget):
             status += "  · 2.º serviço"
         self.status_lbl.setText(status)
         self.pres.push_all(m)
+        for oid in getattr(self, "overrides", {}):        # grafismos do utilizador nos botões
+            ov = self.mgr.get(oid)
+            if isinstance(ov, ButtonOverride):
+                ov.refresh_context()
         if hasattr(self, "custom"):
             self.custom.update_context()
         if self.mgr.get("stats") and self.mgr.get("stats").is_on:
@@ -388,6 +408,53 @@ class LiveView(QWidget):
     def _refresh_overlay_buttons(self):
         for b in self.ov_buttons:
             b.refresh()
+
+    # =====================================================================
+    # Grafismo do utilizador nos botões (ex.: o seu PLAYER VS PLAYER)
+    # =====================================================================
+    def _button_context(self, data: dict) -> dict:
+        return button_context(self.pres, self.match, self.engine.settings.production, data)
+
+    def apply_overrides(self):
+        self.overrides = apply_overrides(self.mgr, self.sport_id, self.engine.settings.graphics_overrides,
+                                         BUTTON_IDS, self._button_context)
+        for b in self.ov_buttons:
+            base = getattr(b, "base_text", b.text())
+            name = self.overrides.get(b.overlay_id)
+            b.setText(f"★ {base}" if name else base)
+            b.setToolTip(f"Grafismo: {name}  (botão direito para trocar)" if name else
+                         "Botão direito: usar um grafismo seu neste botão" if b.overlay_id in BUTTON_IDS else "")
+        if self.uid:
+            self._refresh()
+            if self.mgr.get("player_intro"):
+                self.pres.push_player_intro(0)
+
+    def _button_menu(self, btn):
+        oid, current = btn.overlay_id, self.overrides.get(btn.overlay_id, "")
+        menu = QMenu(self)
+        menu.addSection("Grafismo deste botão")
+        a = menu.addAction("Original do BROADSport")
+        a.setCheckable(True)
+        a.setChecked(not current)
+        a.triggered.connect(lambda: self._assign(oid, ""))
+        templates = list_templates(self.sport_id)
+        if templates:
+            menu.addSeparator()
+        for t in templates:
+            a = menu.addAction(t.name)
+            a.setCheckable(True)
+            a.setChecked(t.name == current)
+            a.triggered.connect(lambda _=False, n=t.name: self._assign(oid, n))
+        menu.addSeparator()
+        menu.addAction("Editor de grafismos…", self.custom.open_editor)
+        menu.exec(btn.mapToGlobal(btn.rect().bottomLeft()))
+
+    def _assign(self, oid: str, name: str):
+        linked = assign(self.engine.settings, self.sport_id, oid, name)
+        self.custom.reload()
+        self.apply_overrides()
+        if linked:
+            self.status_lbl.setText(f"{linked} campos ligados à base de dados pelo nome das camadas")
 
 
     # =====================================================================
@@ -416,9 +483,9 @@ class LiveView(QWidget):
     # =====================================================================
     def _toggle_tracking(self, on: bool):
         if on and not self.cal.valid:
-            QMessageBox.information(self, "Tracking", "Primeiro calibre o campo (clique nos 4 cantos).")
+            QMessageBox.information(self, "Tracking", "O campo ainda não está calibrado.\n"
+                                    "Vá a ◀ Preparação ▸ Tracking ▸ Calibrar campo (clicar nos 4 cantos).")
             self.track_on.setChecked(False)
-            self._calibrate()
             return
         if on:
             self.tracker.start()
@@ -432,11 +499,10 @@ class LiveView(QWidget):
         if QMessageBox.question(self, "Tracking", "Zerar distâncias e mapas de calor?") == QMessageBox.StandardButton.Yes:
             self.tracker.reset()
 
-    def _calibrate(self):
-        dlg = CalibrationDialog(self.engine, self.sport_id, self)
-        if dlg.exec():
-            self.cal = dlg.calibration
-            self.tracker.cal = self.cal
+    def set_calibration(self, cal):
+        """A calibração faz-se na preparação; aqui só se recebe a nova."""
+        self.cal = cal
+        self.tracker.cal = cal
 
     def _decorate_preview(self, img):
         if self.track_on.isChecked() and self.track_debug.isChecked():

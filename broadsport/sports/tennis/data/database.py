@@ -10,6 +10,8 @@ Para acrescentar um campo ao jogador:
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import json
 from datetime import date, datetime
 from typing import Any
@@ -122,6 +124,7 @@ class TennisDatabase(SportDatabase):
         self.add_column_if_missing("matches", "status", "TEXT DEFAULT 'finished'")
         self.add_column_if_missing("matches", "setup", "TEXT DEFAULT '{}'")
         self.add_column_if_missing("matches", "sort_order", "INTEGER DEFAULT 0")
+        self.add_column_if_missing("tournaments", "logo", "TEXT DEFAULT ''")
 
     def _merge_rows(self, table, keys, rows):
         if table == "players":
@@ -303,6 +306,36 @@ class TennisDatabase(SportDatabase):
         cols = ["name", *kw.keys()]
         return self.execute(f"INSERT INTO tournaments ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})",
                             [name, *kw.values()])
+
+
+    # -- logótipo do evento (ex.: OPEN BELÉM) ----------------------------------------
+    def tournament_logo(self, name: str) -> str:
+        if not name:
+            return ""
+        rows = self.query("SELECT logo FROM tournaments WHERE name = ? AND COALESCE(logo, '') != '' "
+                          "ORDER BY id DESC LIMIT 1", (name,))
+        logo = rows[0]["logo"] if rows else ""
+        return logo if logo and Path(logo).exists() else ""
+
+    def set_tournament_logo(self, name: str, source: str) -> str:
+        """Copia a imagem para a pasta de dados (logotipos/) e liga-a ao torneio. '' tira o logótipo."""
+        if not name:
+            return ""
+        dest = ""
+        if source:
+            import shutil
+
+            from broadsport.core.paths import data_dir
+
+            folder = data_dir() / "logotipos"
+            folder.mkdir(parents=True, exist_ok=True)
+            safe = "".join(c if c.isalnum() else "-" for c in name.lower()).strip("-") or "evento"
+            dest = str(folder / f"{safe}{Path(source).suffix.lower() or '.png'}")
+            if Path(source).resolve() != Path(dest).resolve():
+                shutil.copyfile(source, dest)
+        t_id = self.save_tournament(name)
+        self.execute("UPDATE tournaments SET logo = ? WHERE name = ?", (dest, name))
+        return dest if t_id else ""
 
 
 def player_display_name(p: dict | None) -> str:
