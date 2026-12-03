@@ -45,6 +45,11 @@ que estiver aberto (o jogo continua no ar) e **só muda alguma coisa ao carregar
 - **Ctrl+Shift+M — ampliar para ler**: cada quadro de grafismo passa a mostrar só o grafismo, recortado e a
   ocupar o quadro todo (nomes e números legíveis). Só muda o multiview — o que vai para o ar fica igual.
   Carregue outra vez para voltar a ver a posição real no ecrã. Funciona em todos os desportos.
+- **Um quadro em ecrã inteiro**: cada quadro tem um número no canto da etiqueta (1, 2, 3…).
+  **Ctrl+Shift+1** a **9** põe esse quadro a ocupar o multiview todo; **Ctrl+Shift+0** é o 10.
+  Do 11 para cima escreva os dois algarismos seguidos (Ctrl+Shift+1 e logo Ctrl+Shift+2 = quadro 12).
+  **Ctrl+Shift+→ / ←** passa ao seguinte / anterior (serve para qualquer número de quadros).
+  O mesmo número outra vez, ou **Ctrl+Shift+Backspace**, volta à grelha. Só muda o multiview.
 
 ## Desempenho
 - **Prioridade do programa**: *Alta* em emissão.

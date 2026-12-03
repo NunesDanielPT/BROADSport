@@ -1,5 +1,9 @@
 # BROADSport — novidades
 
+## 0.1.25
+
+- **Multiview: um quadro em ecrã inteiro** — os quadros estão numerados; **Ctrl+Shift+1…9** mostra esse quadro em grande, **Ctrl+Shift+0** é o 10, dois algarismos seguidos dão 11, 12…; **Ctrl+Shift+←/→** anterior/seguinte; o mesmo número outra vez ou Ctrl+Shift+Backspace volta à grelha. Junta-se com o Ctrl+Shift+M (ampliado para ler). O ar não muda
+
 ## 0.1.24
 
 - **Mais leve**: o multiview já não redesenha todos os grafismos 10 vezes por segundo (só quando os dados mudam), o vídeo de entrada é reduzido uma vez para os quadros e o fundo xadrez é um padrão — cerca de 4x menos trabalho por atualização

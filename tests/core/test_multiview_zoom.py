@@ -54,3 +54,46 @@ def test_straight_alpha_bbox_matches_full():
     a = np.zeros((40, 60, 4), np.uint8)
     a[10:20, 5:30] = (40, 80, 120, 128)
     assert (unpremultiply(a, (5, 10, 30, 20)) == unpremultiply(a)).all()
+
+
+def test_solo_keys():
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+
+    from broadsport.core.settings import AppSettings
+    from broadsport.sports.football.graphics.overlays import ALL_OVERLAYS
+    from broadsport.ui.multiview import MultiviewController, solo_key
+    from broadsport.video.engine import BroadcastEngine
+
+    eng = BroadcastEngine(AppSettings())
+    for c in ALL_OVERLAYS:
+        eng.overlays.add(c())
+    eng.overlays.in_use_fn = lambda: [o.id for o in eng.overlays.overlays.values()]
+    ctl = MultiviewController(eng)
+    ctl.open_test_window(eng.settings.multiview)
+    n = ctl.count()
+    assert n > 12
+    cs = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier
+    ev = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_3, cs)
+    assert solo_key(ev) == ("digit", 3)
+    assert solo_key(QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_3, Qt.KeyboardModifier.ControlModifier)) is None
+    ctl.digit(3)
+    assert ctl.solo == 3 and ctl.windows[0].solo == 3
+    ctl.windows[0].grab()
+    ctl.digit(3)                     # o mesmo outra vez: grelha
+    assert ctl.solo == 0
+    ctl._last_digit = (0, 0.0)
+    ctl.digit(1)
+    ctl.digit(2)                     # 1 e 2 seguidos = 12
+    assert ctl.solo == 12
+    ctl._last_digit = (0, 0.0)
+    ctl.digit(0)
+    assert ctl.solo == 10
+    ctl.step(1)
+    assert ctl.solo == 11
+    ctl.show_solo(n)
+    ctl.step(1)
+    assert ctl.solo == 1
+    ctl.handle(("grid", 0))
+    assert ctl.solo == 0
+    ctl.close()

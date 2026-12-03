@@ -53,6 +53,8 @@ class MultiviewWindow(QWidget):
         self._input_img: QImage | None = None
         self._pgm_img: QImage | None = None
         self.zoom = bool(getattr(cfg, "zoom", False))
+        self.controller = None
+        self.solo = 0                            # 0 = grelha; N = quadro N em ecrã inteiro
         self._crops: dict[str, tuple] = {}       # id -> (chave, imagem recortada)
         self._tiles: dict[str, tuple] = {}       # id -> (chave, imagem do quadro)
         self.timer = QTimer(self)
@@ -72,9 +74,15 @@ class MultiviewWindow(QWidget):
             self.close()
         elif ev.key() == Qt.Key.Key_Z:
             self.set_zoom(not self.zoom)
+        elif (act := solo_key(ev)) and self.controller is not None:
+            self.controller.handle(act)
 
     def set_zoom(self, on: bool) -> None:
         self.zoom = on
+        self.update()
+
+    def set_solo(self, n: int) -> None:
+        self.solo = n if 0 < n <= len(self.tiles()) else 0
         self.update()
 
     # -- dados ---------------------------------------------------------------------
@@ -116,9 +124,11 @@ class MultiviewWindow(QWidget):
 
     # -- desenho --------------------------------------------------------------------
     def paintEvent(self, ev):
-        tiles = self.tiles()
+        tiles = [(f"{i + 1}  {name}", kind) for i, (name, kind) in enumerate(self.tiles())]
+        if self.solo and 1 <= self.solo <= len(tiles):      # um quadro em ecrã inteiro
+            tiles = [tiles[self.solo - 1]]
         n = len(tiles)
-        cols = self.cfg.columns or max(2, math.ceil(math.sqrt(n)))
+        cols = 1 if n == 1 else (self.cfg.columns or max(2, math.ceil(math.sqrt(n))))
         rows = math.ceil(n / cols)
         W, H = self.width(), self.height()
         gap = 6
@@ -277,6 +287,28 @@ def render_crop(ov, mgr, w: int = 1280, h: int = 720) -> QImage | None:
     return img.copy(int(x0), int(y0), int(x1 - x0), int(y1 - y0))
 
 
+def solo_key(ev) -> tuple[str, int] | None:
+    """Ctrl+Shift+número / ← / → / Backspace (funciona com teclado PT: Shift+1 é "!" mas a tecla é o 1)."""
+    mods = ev.modifiers()
+    if not (mods & Qt.KeyboardModifier.ControlModifier and mods & Qt.KeyboardModifier.ShiftModifier):
+        return None
+    k = ev.key()
+    if k == Qt.Key.Key_Right:
+        return ("step", 1)
+    if k == Qt.Key.Key_Left:
+        return ("step", -1)
+    if k in (Qt.Key.Key_Backspace, Qt.Key.Key_Escape):
+        return ("grid", 0)
+    vk = ev.nativeVirtualKey()
+    if 0x30 <= vk <= 0x39:            # Windows: teclas 0-9 da fila de cima
+        return ("digit", vk - 0x30)
+    if 0x60 <= vk <= 0x69:            # teclado numérico
+        return ("digit", vk - 0x60)
+    if Qt.Key.Key_0 <= k <= Qt.Key.Key_9:
+        return ("digit", int(k) - int(Qt.Key.Key_0))
+    return None
+
+
 class MultiviewController:
     """Abre/fecha as janelas de multiview conforme as definições."""
 
@@ -293,15 +325,61 @@ class MultiviewController:
         if not chosen:
             return "Não há ecrãs secundários ligados (o principal não é usado para o multiview)."
         for s in chosen:
-            self.windows.append(MultiviewWindow(self.engine, cfg, s))
+            w = MultiviewWindow(self.engine, cfg, s)
+            w.controller = self
+            self.windows.append(w)
         return f"Multiview em {len(chosen)} ecrã(s)."
 
     def set_zoom(self, on: bool) -> None:
         for w in self.windows:
             w.set_zoom(on)
 
+    # -- um quadro em ecrã inteiro: Ctrl+Shift+número ------------------------------------
+    solo = 0
+    _last_digit = (0, 0.0)          # (número escrito, quando) — para 2 algarismos (10, 11, 12…)
+
+    def count(self) -> int:
+        return max((len(w.tiles()) for w in self.windows), default=0)
+
+    def show_solo(self, n: int) -> None:
+        self.solo = n if 0 < n <= self.count() else 0
+        for w in self.windows:
+            w.set_solo(self.solo)
+
+    def digit(self, d: int) -> None:
+        """Ctrl+Shift+1…9 mostra esse quadro em grande; outra vez o mesmo volta à grelha.
+        Ctrl+Shift+0 = quadro 10. Dois algarismos seguidos (menos de 0,8 s) = 11, 12, 13…"""
+        now = time.monotonic()
+        prev, t = self._last_digit
+        if prev and now - t < 0.8 and prev * 10 + d <= self.count():
+            n = prev * 10 + d
+            self._last_digit = (0, 0.0)
+        else:
+            n = 10 if d == 0 else d
+            self._last_digit = (d, now)
+            if n == self.solo:
+                n = 0
+        self.show_solo(n)
+
+    def handle(self, act: tuple[str, int]) -> None:
+        kind, v = act
+        if kind == "digit":
+            self.digit(v)
+        elif kind == "step":
+            self.step(v)
+        else:
+            self.show_solo(0)
+
+    def step(self, delta: int) -> None:
+        """Ctrl+Shift+→ / ← : quadro seguinte / anterior (dá para qualquer número de quadros)."""
+        c = self.count()
+        if c:
+            self.show_solo(((self.solo or (0 if delta > 0 else 1)) - 1 + delta) % c + 1)
+
     def open_test_window(self, cfg):
-        self.windows.append(MultiviewWindow(self.engine, cfg, None))
+        w = MultiviewWindow(self.engine, cfg, None)
+        w.controller = self
+        self.windows.append(w)
 
     def close(self):
         for w in self.windows:

@@ -73,6 +73,9 @@ python -m broadsport
 | Ctrl+G | editor de grafismos |
 | Ctrl+M | ligar/desligar o multiview |
 | Ctrl+Shift+M | multiview: ampliar os grafismos para ler (o ar não muda) |
+| Ctrl+Shift+1…9, 0 | multiview: esse quadro em ecrã inteiro (0 = 10; dois algarismos seguidos = 11, 12…) |
+| Ctrl+Shift+← / → | multiview: quadro anterior / seguinte em ecrã inteiro |
+| Ctrl+Shift+Backspace | multiview: voltar à grelha |
 | F1 | ajuda e tutorial |
 
 ## Testes

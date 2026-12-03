@@ -33,6 +33,8 @@ class MainWindow(QMainWindow):
         from .multiview import MultiviewController
 
         self.multiview = MultiviewController(engine)
+        from PySide6.QtWidgets import QApplication as _QApp
+        _QApp.instance().installEventFilter(self)
         self._build_menu()
         if settings.first_run_done:
             QTimer.singleShot(800, self._apply_multiview)
@@ -362,6 +364,19 @@ class MainWindow(QMainWindow):
         self.close()          # guarda o encontro, pára o vídeo e grava as definições
         QApplication.quit()
 
+    def eventFilter(self, obj, ev):
+        """Ctrl+Shift+1…9/0 (e ←/→, Backspace): um quadro do multiview em ecrã inteiro, em qualquer ecrã."""
+        from PySide6.QtCore import QEvent
+
+        if ev.type() == QEvent.Type.KeyPress and self.multiview.windows and not ev.isAutoRepeat():
+            from .multiview import solo_key
+
+            act = solo_key(ev)
+            if act:
+                self.multiview.handle(act)
+                return True
+        return super().eventFilter(obj, ev)
+
     def _toggle_mv_zoom(self, on: bool) -> None:
         self.settings.multiview.zoom = on
         self.multiview.set_zoom(on)
@@ -375,7 +390,9 @@ class MainWindow(QMainWindow):
     def _shortcuts_text(self) -> str:
         text = "Esc — tirar todo o grafismo do ar\nCtrl+H — menu de desportos\nCtrl+G — editor de grafismos\n" \
                "Ctrl+, — definições\nCtrl+M — multiview\n" \
-               "Ctrl+Shift+M — multiview: ampliar os grafismos para ler (só no multiview)"
+               "Ctrl+Shift+M — multiview: ampliar os grafismos para ler (só no multiview)\n" \
+               "Ctrl+Shift+1…9, 0 = 10 — multiview: esse quadro em ecrã inteiro (2 números seguidos = 11, 12…; " \
+               "o mesmo número outra vez ou Ctrl+Shift+Backspace volta à grelha; Ctrl+Shift+←/→ anterior/seguinte)"
         sport_help = getattr(self.workspace, "HELP", "")   # cada desporto define os seus atalhos
         if sport_help:
             text += "\n\nNeste desporto:\n" + sport_help
