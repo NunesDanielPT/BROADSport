@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QMessageBox, QStackedWidget, QVBoxLayout, QWidget
 
@@ -90,6 +90,12 @@ class MainWindow(QMainWindow):
         self.mv_action.setShortcut(QKeySequence("Ctrl+M"))
         self.mv_action.toggled.connect(self._toggle_multiview)
         m.addAction(self.mv_action)
+        self.mv_zoom = QAction("Multiview: ampliar os grafismos para ler (não muda o ar)", self, checkable=True)
+        self.mv_zoom.setChecked(self.settings.multiview.zoom)
+        self.mv_zoom.setShortcut(QKeySequence("Ctrl+Shift+M"))
+        self.mv_zoom.setShortcutContext(Qt.ShortcutContext.ApplicationShortcut)
+        self.mv_zoom.toggled.connect(self._toggle_mv_zoom)
+        m.addAction(self.mv_zoom)
         a = QAction("Escolher o que aparece no multiview…", self)
         a.triggered.connect(self._choose_multiview)
         m.addAction(a)
@@ -204,6 +210,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Vídeo", f"Não foi possível iniciar o vídeo:\n{exc}")
         self.mv_action.blockSignals(True)
         self.mv_action.setChecked(s.multiview.enabled)
+        self.mv_zoom.setChecked(s.multiview.zoom)
         self.mv_action.blockSignals(False)
         self._apply_multiview()
 
@@ -355,9 +362,20 @@ class MainWindow(QMainWindow):
         self.close()          # guarda o encontro, pára o vídeo e grava as definições
         QApplication.quit()
 
+    def _toggle_mv_zoom(self, on: bool) -> None:
+        self.settings.multiview.zoom = on
+        self.multiview.set_zoom(on)
+        try:
+            save_settings(self.settings)
+        except OSError:
+            pass
+        self.statusBar().showMessage("Multiview: grafismos ampliados para ler (no ar não muda)" if on
+                                     else "Multiview: posição real no ecrã", 4000)
+
     def _shortcuts_text(self) -> str:
         text = "Esc — tirar todo o grafismo do ar\nCtrl+H — menu de desportos\nCtrl+G — editor de grafismos\n" \
-               "Ctrl+, — definições\nCtrl+M — multiview"
+               "Ctrl+, — definições\nCtrl+M — multiview\n" \
+               "Ctrl+Shift+M — multiview: ampliar os grafismos para ler (só no multiview)"
         sport_help = getattr(self.workspace, "HELP", "")   # cada desporto define os seus atalhos
         if sport_help:
             text += "\n\nNeste desporto:\n" + sport_help

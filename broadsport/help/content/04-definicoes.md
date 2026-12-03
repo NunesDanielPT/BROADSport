@@ -42,6 +42,9 @@ que estiver aberto (o jogo continua no ar) e **só muda alguma coisa ao carregar
 - Mostra o **PREVIEW** (entrada + grafismo, só para ver), a **entrada** limpa e cada grafismo como fica
   no ar (moldura vermelha = no ar). Só aparecem grafismos ligados a botões do desporto aberto.
 - **Saídas ▸ Escolher o que aparece no multiview…**: quadros e ordem; cada jogo pode ter a sua escolha.
+- **Ctrl+Shift+M — ampliar para ler**: cada quadro de grafismo passa a mostrar só o grafismo, recortado e a
+  ocupar o quadro todo (nomes e números legíveis). Só muda o multiview — o que vai para o ar fica igual.
+  Carregue outra vez para voltar a ver a posição real no ecrã. Funciona em todos os desportos.
 
 ## Desempenho
 - **Prioridade do programa**: *Alta* em emissão.

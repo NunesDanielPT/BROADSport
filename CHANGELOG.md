@@ -1,5 +1,10 @@
 # BROADSport — novidades
 
+## 0.1.23
+
+- **Multiview ampliado para ler (Ctrl+Shift+M)**, em todos os desportos: cada grafismo ocupa o quadro todo para se lerem bem os nomes e números; só no multiview — o ar não muda. Carregar outra vez volta à posição real (no multiview em janela também com a tecla Z)
+- README atualizado
+
 ## 0.1.22
 
 - **Futebol ▸ Live ▸ Produção** agora é do futebol: árbitro e comentadores vêm do jogo preparado, a identificação traz a competição, jornada e estádio, e o que se muda fica gravado nesse jogo (acabou o "Árbitro de cadeira" e os textos do ténis)

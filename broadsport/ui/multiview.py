@@ -10,6 +10,11 @@ O que aparece (e a ordem) escolhe-se em Saídas ▸ "Escolher o que aparece no m
 (settings.multiview.items; vazio = tudo).
 Os que estão no ar têm moldura vermelha e "NO AR".
 
+Ampliar para ler (Ctrl+Shift+M, ou a tecla Z com o multiview em janela): cada quadro de grafismo
+mostra só o grafismo, recortado e esticado até ocupar o quadro todo — para se ler bem nomes e
+números. É só no multiview: o que vai para o ar (fill + key) não muda. Carregar outra vez volta a
+mostrar a posição real no ecrã.
+
 Regra: o ecrã principal (onde está a interface) nunca é usado para o multiview.
 """
 
@@ -47,6 +52,8 @@ class MultiviewWindow(QWidget):
         self.setCursor(Qt.CursorShape.BlankCursor)
         self._input_img: QImage | None = None
         self._pgm_img: QImage | None = None
+        self.zoom = bool(getattr(cfg, "zoom", False))
+        self._crops: dict[str, QImage | None] = {}
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
         self.timer.start(int(1000 / max(1, cfg.fps)))
@@ -62,6 +69,13 @@ class MultiviewWindow(QWidget):
     def keyPressEvent(self, ev):
         if ev.key() == Qt.Key.Key_Escape and not self.isFullScreen():
             self.close()
+        elif ev.key() == Qt.Key.Key_Z:
+            self.set_zoom(not self.zoom)
+
+    def set_zoom(self, on: bool) -> None:
+        self.zoom = on
+        self._crops.clear()
+        self.update()
 
     # -- dados ---------------------------------------------------------------------
     def _tick(self):
@@ -71,6 +85,7 @@ class MultiviewWindow(QWidget):
             self._pgm_img = bgra_to_qimage(self.engine.preview(max_width=960))
         except Exception:
             pass
+        self._crops.clear()
         self.update()
 
     def tiles(self) -> list[tuple[str, object]]:
@@ -130,7 +145,17 @@ class MultiviewWindow(QWidget):
             else:
                 ov = kind
                 on_air = ov.is_on
-                if self.cfg.over_video and self._input_img is not None:
+                if self.zoom:
+                    p.fillRect(area, QColor("#10141B"))
+                    crop = self._crop(ov, mgr)
+                    if crop is not None:
+                        k = min(vid_w / crop.width(), vid_h / crop.height())
+                        cw, ch = crop.width() * k, crop.height() * k
+                        p.drawImage(QRectF(x + (vid_w - cw) / 2, y + (vid_h - ch) / 2, cw, ch), crop)
+                    else:
+                        p.setPen(QColor("#556070"))
+                        p.drawText(area, Qt.AlignmentFlag.AlignCenter, "sem dados")
+                elif self.cfg.over_video and self._input_img is not None:
                     self._draw_img(p, self._input_img, area)
                     p.fillRect(area, QColor(0, 0, 0, 70))
                 else:
@@ -150,7 +175,8 @@ class MultiviewWindow(QWidget):
             p.fillRect(lab, TALLY if on_air else QColor("#1A202B"))
             p.setFont(f)
             p.setPen(QColor("#FFFFFF"))
-            text = name.upper() + ("   ● NO AR" if on_air and kind != "pgm" else "")
+            text = name.upper() + ("   ● NO AR" if on_air and kind != "pgm" else "") \
+                + ("   🔍" if self.zoom and kind not in ("pgm", "input") else "")
             p.drawText(lab.adjusted(8, 0, -8, 0), int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), text)
         # relógio no canto
         p.setPen(QColor(ACCENT))
@@ -159,6 +185,14 @@ class MultiviewWindow(QWidget):
         p.drawText(QRectF(0, H - label_h * 1.3, W - 12, label_h * 1.2),
                    int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), time.strftime("%H:%M:%S"))
         p.end()
+
+    def _crop(self, ov, mgr) -> QImage | None:
+        """O grafismo desenhado sozinho e recortado à volta do que tem (só para o multiview)."""
+        if ov.id in self._crops:
+            return self._crops[ov.id]
+        crop = render_crop(ov, mgr)
+        self._crops[ov.id] = crop
+        return crop
 
     @staticmethod
     def _draw_img(p: QPainter, img: QImage | None, area: QRectF):
@@ -184,6 +218,32 @@ class MultiviewWindow(QWidget):
             k += 1
 
 
+def render_crop(ov, mgr, w: int = 1280, h: int = 720) -> QImage | None:
+    """Desenha o grafismo num fundo transparente e devolve só a zona onde há desenho (com margem)."""
+    import numpy as np
+
+    img = QImage(w, h, QImage.Format.Format_ARGB32_Premultiplied)
+    img.fill(Qt.GlobalColor.transparent)
+    p = QPainter(img)
+    p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.TextAntialiasing
+                     | QPainter.RenderHint.SmoothPixmapTransform)
+    try:
+        ov.draw_preview(p, w, h, mgr.theme, h / 1080.0 * mgr.theme.scale)
+    except Exception:
+        p.end()
+        return None
+    p.end()
+    ptr = img.constBits()
+    a = np.frombuffer(ptr, np.uint8, count=img.sizeInBytes()).reshape(h, img.bytesPerLine() // 4, 4)[:, :w, 3]
+    ys, xs = np.nonzero(a > 8)
+    if len(xs) == 0:
+        return None
+    m = int(h * 0.015)
+    x0, x1 = max(0, xs.min() - m), min(w, xs.max() + 1 + m)
+    y0, y1 = max(0, ys.min() - m), min(h, ys.max() + 1 + m)
+    return img.copy(int(x0), int(y0), int(x1 - x0), int(y1 - y0))
+
+
 class MultiviewController:
     """Abre/fecha as janelas de multiview conforme as definições."""
 
@@ -202,6 +262,10 @@ class MultiviewController:
         for s in chosen:
             self.windows.append(MultiviewWindow(self.engine, cfg, s))
         return f"Multiview em {len(chosen)} ecrã(s)."
+
+    def set_zoom(self, on: bool) -> None:
+        for w in self.windows:
+            w.set_zoom(on)
 
     def open_test_window(self, cfg):
         self.windows.append(MultiviewWindow(self.engine, cfg, None))
