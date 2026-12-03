@@ -130,6 +130,8 @@ class LiveView(QWidget):
         self.pres.seeds = list(s.get("seeds") or ["", ""])
         self.pres.event = {k: s.get(k, "") for k in ("tournament", "round", "court")}
         self.pres.event["logo"] = self.db.tournament_logo(s.get("tournament", ""))
+        if s.get("multiview"):          # multiview escolhido para este jogo
+            self.engine.settings.multiview.items = list(s["multiview"])
         if s.get("graphics_preset"):
             from ..graphics.buttons import load_preset
 

@@ -79,3 +79,39 @@ def test_prepare_live_crash_resume_finish(env):
     assert ws2.prep.tabs.tabText(ws2.prep.tabs.count() - 1) == "Testes"
     ws2.shutdown()
     ws.shutdown()
+
+
+def test_finished_match_stays_exports_pdf_and_restarts(env, tmp_path):
+    from broadsport.core.settings import load_settings
+    from broadsport.sports.tennis.engine.scoring import A, B
+    from broadsport.sports.tennis.report import export_pdf
+
+    ws = _workspace(load_settings())
+    db = ws.db
+    a = db.save_player({"first_name": "João", "last_name": "Silva"})
+    b = db.save_player({"first_name": "Lucas", "last_name": "Moreau"})
+    ws.prep._new()
+    ws.prep.form.pick[0].set_player(db.get_player(a))
+    ws.prep.form.pick[1].set_player(db.get_player(b))
+    ws.prep.form.preset.setCurrentIndex(ws.prep.form.preset.findData("one_set"))
+    ws.prep._flush()
+    uid = ws.prep.uid
+    ws.prep._go_live()
+    for _ in range(24):
+        ws.live._point(A)
+    ws.live._point(B)                          # já terminou: não conta
+    ws.live.tracker.players[0].distance_m = 812.0
+    ws.live._leave(True)
+    row = db.get_match(uid)
+    assert row["status"] == "finished" and row["winner"] == 0
+    assert uid in [p["uid"] for p in db.plans(include_finished=ws.prep.show_done.isChecked())]
+    ws.prep.refresh_list(uid)
+    assert ws.prep.done_box.isVisibleTo(ws.prep) and "terminou" in ws.prep.done_info.text()
+
+    pdf = export_pdf(db, uid, tmp_path / "rel.pdf")
+    assert pdf.stat().st_size > 2000 and pdf.read_bytes()[:4] == b"%PDF"
+
+    ws.prep._restart_match()
+    row = db.get_match(uid)
+    assert row["status"] == "prepared" and row["data"] == {} and row["setup"]["preset"] == "one_set"
+    ws.shutdown()

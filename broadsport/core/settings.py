@@ -110,6 +110,7 @@ class MultiviewSettings:
     show_input: bool = True          # mostrar o vídeo de entrada limpo
     over_video: bool = True          # desenhar cada grafismo por cima do vídeo de entrada
     fps: int = 10
+    items: list[str] = field(default_factory=list)   # o que mostrar e por que ordem ("pgm", "input", ids); vazio = tudo
 
 
 @dataclass

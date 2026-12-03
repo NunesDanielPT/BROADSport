@@ -5,6 +5,8 @@ Mostra numa grelha:
   - ENTRADA: o vídeo limpo;
   - cada grafismo do desporto aberto como fica no ar, MESMO QUE NÃO ESTEJA —
     para o operador/realizador ver se os dados estão certos antes do TAKE.
+O que aparece (e a ordem) escolhe-se em Saídas ▸ "Escolher o que aparece no multiview…" ou por jogo
+(settings.multiview.items; vazio = tudo).
 Os que estão no ar têm moldura vermelha e "NO AR".
 
 Regra: o ecrã principal (onde está a interface) nunca é usado para o multiview.
@@ -71,11 +73,22 @@ class MultiviewWindow(QWidget):
         self.update()
 
     def tiles(self) -> list[tuple[str, object]]:
+        items = list(getattr(self.engine.settings.multiview, "items", []) or [])
+        ovs = self.engine.overlays.overlays
+        if items:      # o operador escolheu o que quer ver (e a ordem)
+            out = []
+            for tid in items:
+                if tid == "pgm":
+                    out.append(("PGM", "pgm"))
+                elif tid == "input":
+                    out.append(("ENTRADA", "input"))
+                elif tid in ovs:
+                    out.append((ovs[tid].name, ovs[tid]))
+            return out or [("PGM", "pgm")]
         out: list[tuple[str, object]] = [("PGM", "pgm")]
         if self.cfg.show_input:
             out.append(("ENTRADA", "input"))
-        ovs = sorted(self.engine.overlays.overlays.values(), key=lambda o: (-o.layer, o.name))
-        out += [(o.name, o) for o in ovs]
+        out += [(o.name, o) for o in sorted(ovs.values(), key=lambda o: (-o.layer, o.name))]
         return out
 
     # -- desenho --------------------------------------------------------------------

@@ -238,3 +238,20 @@ def test_swap_sides_in_live(ws):
     for _ in range(4):                                         # 1.º jogo ganho -> mudança de campo
         live._point(0)
     assert live.match.player_on_near_side == 0
+
+
+def test_multiview_choice_per_match(ws):
+    from broadsport.ui.multiview import MultiviewWindow
+
+    w, _ = ws
+    w.prep._new()
+    w.prep.form.multiview_items = ["pgm", "scorebug", "pvp"]
+    w.prep.form._emit()
+    w.prep._flush()
+    assert w.db.get_match(w.prep.uid)["setup"]["multiview"] == ["pgm", "scorebug", "pvp"]
+    w.prep._go_live()
+    assert w.engine.settings.multiview.items == ["pgm", "scorebug", "pvp"]
+    win = MultiviewWindow(w.engine, w.engine.settings.multiview, None)
+    assert [k if isinstance(k, str) else k.id for _, k in win.tiles()] == ["pgm", "scorebug", "pvp"]
+    win.timer.stop()
+    win.close()

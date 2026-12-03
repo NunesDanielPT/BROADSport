@@ -49,10 +49,12 @@ class PrepView(QWidget):
         split.addWidget(self._build_list())
         self.tabs = QTabWidget()
         self.form = MatchSetupForm(db, presets, default_preset)
+        self.form.engine = engine           # para a escolha do multiview deste jogo
         self.form.changed.connect(self._schedule_save)
         jogo = QWidget()
         jl = QVBoxLayout(jogo)
         jl.setContentsMargins(0, 0, 0, 0)
+        jl.addWidget(self._build_done_box())
         sa = QScrollArea()
         sa.setWidgetResizable(True)
         sa.setWidget(self.form)
@@ -97,6 +99,7 @@ class PrepView(QWidget):
         self.list.itemDoubleClicked.connect(lambda *_: self._go_live())
         lay.addWidget(self.list, 1)
         self.show_done = QCheckBox("Mostrar terminados")
+        self.show_done.setChecked(True)          # os jogos terminados ficam na lista (no fim)
         self.show_done.toggled.connect(lambda *_: self.refresh_list(self.uid))
         lay.addWidget(self.show_done)
         row = QHBoxLayout()
@@ -157,6 +160,7 @@ class PrepView(QWidget):
         self.form.load(m.get("setup") or {}, pa, pb)
         self.form.setEnabled(m["status"] != "finished" and not (m["status"] == "live" and m.get("data", {}).get("records")))
         self._update_title(m)
+        self._show_done_box(m)
 
     def _update_title(self, m: dict):
         st = m["status"]
@@ -168,7 +172,77 @@ class PrepView(QWidget):
     def form_players(self) -> list[dict]:
         return [self.form.pick[0].player, self.form.pick[1].player]
 
+    # -- jogo terminado ----------------------------------------------------------------------
+    def _build_done_box(self) -> QWidget:
+        g = QGroupBox("Jogo terminado")
+        g.setObjectName("DoneBox")
+        lay = QVBoxLayout(g)
+        self.done_info = label("", "H2")
+        lay.addWidget(self.done_info)
+        row = QHBoxLayout()
+        row.addWidget(button("Exportar relatório PDF…", self._export_pdf, "Primary",
+                             tooltip="Resultado, estatísticas, tracking e todos os pontos do jogo"))
+        row.addWidget(button("Reiniciar o jogo", self._restart_match,
+                             tooltip="Apaga os pontos e volta a preparado (jogadores, torneio… ficam)"))
+        row.addWidget(button("Jogar outro igual", self._duplicate,
+                             tooltip="Cria um jogo novo com a mesma preparação (este fica como está)"))
+        row.addWidget(button("Apagar o jogo", self._delete, "Danger"))
+        row.addStretch()
+        lay.addLayout(row)
+        g.setVisible(False)
+        self.done_box = g
+        return g
+
+    def _show_done_box(self, m: dict | None):
+        done = bool(m) and m["status"] == "finished"
+        self.done_box.setVisible(done)
+        if done:
+            score = m.get("score_line") or "sem pontos"
+            names = [player_short(p) or d for p, d in zip(self.form_players(), ("Jogador A", "Jogador B"))]
+            win = f"   ·   venceu {names[m['winner']]}" if m.get("winner") in (0, 1) else ""
+            self.done_info.setText(f"✓ Este jogo terminou:  {score}{win}")
+
+    def _export_pdf(self):
+        from PySide6.QtWidgets import QFileDialog
+
+        from broadsport.core.paths import exports_dir
+
+        from ..report import export_pdf
+
+        if not self.uid:
+            return
+        m = self.db.get_match(self.uid)
+        names = [player_short(p) or d for p, d in zip(self.form_players(), ("A", "B"))]
+        safe = "".join(c if c.isalnum() else "-" for c in f"{names[0]}-vs-{names[1]}").strip("-")
+        default = str(exports_dir() / f"relatorio-{safe}-{(m.get('played_at') or '')[:10]}.pdf")
+        path, _ = QFileDialog.getSaveFileName(self, "Exportar relatório", default, "PDF (*.pdf)")
+        if not path:
+            return
+        try:
+            export_pdf(self.db, self.uid, path)
+        except Exception as exc:
+            QMessageBox.warning(self, "Relatório", f"Não foi possível criar o PDF:\n{exc}")
+            return
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+
+        QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+
+    def _restart_match(self):
+        if self.uid and self.uid == self.on_air_uid:
+            QMessageBox.information(self, "Reiniciar o jogo", "Este jogo ainda está aberto no Live.\n"
+                                    "Volte ao Live e carregue em “Terminar jogo e voltar à preparação”.")
+            return
+        if not self.uid or QMessageBox.question(
+                self, "Reiniciar o jogo", "Apagar todos os pontos, estatísticas e tracking deste jogo e voltar a "
+                "pô-lo como preparado?\n(Jogadores, torneio, árbitro… ficam.)\n\nIsto não se pode desfazer — "
+                "exporte o relatório PDF antes, se quiser guardar.") != QMessageBox.StandardButton.Yes:
+            return
+        self.db.reset_match(self.uid)
+        self.refresh_list(self.uid)
+
     def _show_empty(self):
+        self._show_done_box(None)
         self.form.load({}, None, None)
         self.form.setEnabled(False)
         self.title.setText("Crie um jogo com “+ Novo jogo”")

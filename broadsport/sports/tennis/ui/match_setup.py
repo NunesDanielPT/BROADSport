@@ -86,6 +86,14 @@ class MatchSetupForm(QWidget):
         self.gfx_preset.setToolTip("Ao ir para o LIVE, os botões passam a usar os grafismos deste preset")
         self.gfx_preset.currentIndexChanged.connect(self._emit)
         f.addRow("Preset de grafismo", self.gfx_preset)
+        self.multiview_items: list[str] = []
+        self.mv_btn = button("Multiview deste jogo…", self._choose_multiview,
+                             tooltip="O que aparece no multiview quando este jogo estiver no Live")
+        self.mv_info = label("", "Muted")
+        mrow = QHBoxLayout()
+        mrow.addWidget(self.mv_btn)
+        mrow.addWidget(self.mv_info, 1)
+        f.addRow("Multiview", _wrap(mrow))
         lay.addWidget(g)
 
         g = QGroupBox("Formato e início")
@@ -145,6 +153,8 @@ class MatchSetupForm(QWidget):
             self.round.setCurrentText(setup.get("round", ""))
             self.court.setText(setup.get("court", ""))
             self.scheduled.setText(setup.get("scheduled", ""))
+            self.multiview_items = list(setup.get("multiview") or [])
+            self._mv_text()
             gp = setup.get("graphics_preset", "")
             if gp and self.gfx_preset.findData(gp) < 0:
                 self.gfx_preset.addItem(f"⚠ {gp}", gp)
@@ -199,6 +209,7 @@ class MatchSetupForm(QWidget):
             "court": self.court.text().strip(),
             "scheduled": self.scheduled.text().strip(),
             "graphics_preset": self.gfx_preset.currentData() or "",
+            "multiview": list(self.multiview_items),
             "preset": self.preset.currentData(),
             "first_server": 0 if self.first_a.isChecked() else 1,
             "a_near": self.near_a.isChecked(),
@@ -206,6 +217,23 @@ class MatchSetupForm(QWidget):
             "referee_role": self.referee_role.text().strip(),
             "commentators": [self.c1.text().strip(), self.c2.text().strip()],
         }
+
+    def _mv_text(self):
+        n = len(self.multiview_items)
+        self.mv_info.setText(f"{n} quadros escolhidos" if n else "o mesmo de sempre (Saídas ▸ multiview)")
+
+    def _choose_multiview(self):
+        from broadsport.ui.multiview_choose import MultiviewChooser
+
+        engine = getattr(self, "engine", None)
+        if engine is None:
+            return
+        dlg = MultiviewChooser(engine, self.multiview_items or engine.settings.multiview.items, self,
+                               "Multiview deste jogo")
+        if dlg.exec():
+            self.multiview_items = dlg.chosen()
+            self._mv_text()
+            self._emit()
 
     def set_graphics_presets(self, names: list[str]):
         cur = self.gfx_preset.currentData() or ""

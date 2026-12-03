@@ -23,8 +23,9 @@ de vídeo (para ensaiar sem hardware) ou o padrão de teste.
 ## Rede, áudio e multiview
 - **Rede**: a placa ligada aos equipamentos (NDI) e a placa com internet (ATP, atualizações).
 - **Áudio**: placa de som para ouvir o tom de teste.
-- **Multiview**: grelha com o PGM, a entrada e todos os grafismos nos **ecrãs secundários** (HDMI) —
-  nunca no ecrã principal. Liga/desliga com `Ctrl+M`.
+- **Multiview**: grelha com o PGM, a entrada e os grafismos nos **ecrãs secundários** (HDMI) —
+  nunca no ecrã principal. Liga/desliga com `Ctrl+M`. **Saídas ▸ Escolher o que aparece no multiview…**
+  marca só os quadros que quer e a ordem; cada jogo pode ter a sua escolha (Preparação ▸ Jogo).
 
 ## Desempenho
 - **Prioridade do programa**: *Alta* em emissão.

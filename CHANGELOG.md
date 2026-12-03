@@ -1,5 +1,11 @@
 # BROADSport — novidades
 
+## 0.1.17
+
+- **Jogos terminados ficam guardados** na lista (com ✓): resultado à vista e botões **Exportar relatório PDF**, **Reiniciar o jogo**, **Jogar outro igual** e **Apagar**
+- **Relatório PDF do jogo**: torneio, árbitro, resultado por sets e duração, fichas dos jogadores, estatísticas completas, tracking (distâncias e mapa de calor), todos os pontos pela ordem (incluindo os apagados) e o registo de grafismo
+- **Multiview à escolha**: Saídas ▸ "Escolher o que aparece no multiview…" (quadros e ordem); cada jogo pode ter o seu (Preparação ▸ Jogo ▸ Multiview deste jogo)
+
 ## 0.1.16
 
 - **Calibração do tracking nova**: clicar nos 4 cantos por qualquer ordem e nas 2 pontas da **rede** — funciona com a câmara de frente, de lado ou em diagonal (a rede já não sai ao contrário); pontos arrastáveis para afinar

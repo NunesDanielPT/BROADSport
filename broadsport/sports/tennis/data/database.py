@@ -251,6 +251,11 @@ class TennisDatabase(SportDatabase):
                 r["setup"] = {}
         return rows
 
+    def reset_match(self, uid: str) -> None:
+        """Recomeçar um jogo: apaga pontos, tracking e resultado; fica preparado (a preparação mantém-se)."""
+        self.execute("""UPDATE matches SET data='{}', tracking='{}', score_line='', winner=NULL, finished=0,
+                        status='prepared' WHERE uid=?""", (uid,))
+
     def set_status(self, uid: str, status: str) -> None:
         self.execute("UPDATE matches SET status=?, finished=? WHERE uid=?", (status, int(status == "finished"), uid))
 

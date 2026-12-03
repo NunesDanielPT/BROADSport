@@ -146,6 +146,7 @@ Desporto: Ténis (registo no menu e medidas do campo). Código em engine/, data/
 
 | Ficheiro | Para que serve |
 |---|---|
+| `report.py` | Relatório do jogo em PDF (Preparação ▸ jogo terminado ▸ Exportar relatório PDF). |
 
 ## `broadsport/sports/tennis/data/`
 
@@ -224,6 +225,7 @@ Interface comum: janela principal, configuração, menu, multiview, editor de gr
 | `home.py` | Menu inicial: um cartão por desporto registado (broadsport/sports/*). |
 | `main_window.py` | Janela principal: tutorial ▸ configuração ▸ menu de desportos ▸ ecrã do desporto. |
 | `multiview.py` | Multiview nos ecrãs secundários (saídas HDMI da placa gráfica). |
+| `multiview_choose.py` | Escolher o que aparece no multiview (e por que ordem). |
 | `production_panel.py` | Painel "Produção": árbitro, comentadores, identificação do veículo e drone (TAKE/CLEAR). |
 | `settings_dialog.py` | Janela "Definições" (Ctrl+,) — menu lateral com as secções, como no MapSim. |
 | `setup_wizard.py` | Assistente da configuração inicial (os mesmos formulários aparecem como separadores em settings_dialog.py). |

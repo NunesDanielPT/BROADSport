@@ -90,6 +90,9 @@ class MainWindow(QMainWindow):
         self.mv_action.setShortcut(QKeySequence("Ctrl+M"))
         self.mv_action.toggled.connect(self._toggle_multiview)
         m.addAction(self.mv_action)
+        a = QAction("Escolher o que aparece no multiview…", self)
+        a.triggered.connect(self._choose_multiview)
+        m.addAction(a)
         a = QAction("Abrir multiview numa janela (teste)", self)
         a.triggered.connect(lambda: self.multiview.open_test_window(self.settings.multiview))
         m.addAction(a)
@@ -295,6 +298,14 @@ class MainWindow(QMainWindow):
         if self.settings.multiview.enabled:
             self.status.showMessage(msg, 8000)
         self.activateWindow()   # a interface continua no ecrã principal
+
+    def _choose_multiview(self):
+        from .multiview_choose import MultiviewChooser
+
+        dlg = MultiviewChooser(self.engine, self.settings.multiview.items, self, "Multiview — o que aparece")
+        if dlg.exec():
+            self.settings.multiview.items = dlg.chosen()
+            save_settings(self.settings)
 
     def _toggle_multiview(self, on: bool):
         self.settings.multiview.enabled = on
