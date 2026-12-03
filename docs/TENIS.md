@@ -40,7 +40,10 @@ Só o que se usa durante o jogo:
 2. **Grafismo**: cada botão faz TAKE/CLEAR (vermelho = no ar). **Esc** tira tudo.
    *Break/Set/Match point* aparece sozinho por baixo do marcador.
 3. **Produção** (árbitro, comentadores, OBVAN, drone) — vem preenchido com os nomes do jogo.
-4. *Terminar jogo e voltar à preparação* — tira o grafismo do ar e marca o jogo como terminado.
+4. **✎ Corrigir marcador…** — marcou mal? Tirar/dar pontos ou jogos a cada jogador; no histórico, apagar
+   um ponto, trocar quem ganhou ou mudar o tipo. Os acertos (“Correção”) não contam para as estatísticas.
+5. **Ficha do jogador** — escolher Jogador A/B e esquerda/direita antes (ou durante) o TAKE.
+6. *Terminar jogo e voltar à preparação* — tira o grafismo do ar e marca o jogo como terminado.
 
 ### Se o software ou o PC forem abaixo
 

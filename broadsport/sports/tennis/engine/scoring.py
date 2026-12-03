@@ -98,6 +98,7 @@ class PointKind(str, Enum):
     FORCED_ERROR = "forced_error"      # erro forçado de quem perdeu
     OUT = "out"                        # quem perdeu pôs a bola fora
     NET = "net"                        # quem perdeu pôs a bola na rede
+    CORRECTION = "correction"          # ponto acrescentado à mão para acertar o marcador (fora das estatísticas)
 
     @property
     def is_error_by_loser(self) -> bool:
@@ -238,6 +239,71 @@ class TennisMatch:
         rec = self.records.pop()
         self.replay()
         return rec
+
+    # -- correções do operador (marcação errada) -----------------------------------
+    def remove_last_point_of(self, side: int) -> bool:
+        """Tira o último ponto dado a `side` (onde quer que esteja) e recalcula tudo."""
+        for i in range(len(self.records) - 1, -1, -1):
+            if self.records[i].winner == side:
+                del self.records[i]
+                self.replay()
+                return True
+        return False
+
+    def add_correction_point(self, side: int) -> None:
+        """Dá um ponto a `side` sem contar para as estatísticas."""
+        if self.finished:
+            raise ValueError("O encontro já terminou.")
+        rec = PointRecord(winner=side, kind=PointKind.CORRECTION.value)
+        self.records.append(rec)
+        self._apply(rec)
+
+    def add_game(self, side: int) -> None:
+        """Dá o jogo atual a `side` (pontos de correção até fechar o jogo). Serve para entrar a meio do jogo."""
+        before = (len(self.sets), sum(self.current_set.games))
+        for _ in range(60):
+            if self.finished or (len(self.sets), sum(self.current_set.games)) != before:
+                return
+            self.add_correction_point(side)
+
+    def remove_game(self, side: int) -> bool:
+        """Tira o último jogo ganho por `side` (todos os pontos desse jogo, dos dois jogadores)."""
+        end = next((i for i in range(len(self.contexts) - 1, -1, -1) if self.contexts[i].game_won_by == side), None)
+        if end is None:
+            return False
+        start = next((i + 1 for i in range(end - 1, -1, -1) if self.contexts[i].game_won_by is not None), 0)
+        del self.records[start:end + 1]
+        self.replay()
+        return True
+
+    def delete_record(self, index: int) -> None:
+        del self.records[index]
+        self.replay()
+
+    def swap_record_winner(self, index: int) -> None:
+        r = self.records[index]
+        r.winner = other(r.winner)
+        if r.kind in (PointKind.ACE.value, PointKind.DOUBLE_FAULT.value):
+            r.kind = PointKind.NORMAL.value      # ás/dupla falta já não batem certo com quem serve
+        self.replay()
+
+    def set_record_kind(self, index: int, kind: str) -> None:
+        self.records[index].kind = PointKind(kind).value
+        self.replay()
+
+    def history(self) -> list[dict]:
+        """Cada ponto com o marcador DEPOIS dele (para a janela de correções)."""
+        sim = TennisMatch(self.format, self.first_server, self.a_starts_near)
+        out = []
+        for i, r in enumerate(self.records):
+            srv = sim.server
+            sim.records.append(r)
+            sim._apply(r)
+            out.append({"index": i, "winner": r.winner, "kind": r.kind, "serve": r.serve, "server": srv,
+                        "set": len([x for x in sim.sets if x.winner is not None]) + (0 if sim.finished else 1),
+                        "games": "  ".join(f"{x.games[0]}-{x.games[1]}" for x in sim.sets),
+                        "points": "-".join(sim.point_labels())})
+        return out
 
     def replay(self, records: Iterable[PointRecord] | None = None) -> None:
         if records is not None:

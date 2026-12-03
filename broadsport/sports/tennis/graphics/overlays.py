@@ -358,6 +358,8 @@ class PlayerCard(Overlay):
         from ..data.countries import country_name
         from ..data.database import age_from
 
+        if self.data.get("pos") == "right":        # espelhar: a ficha passa para o lado direito
+            p.translate((1920 - 2 * 87 - 527) * s, 0)
         pl = self.data.get("player") or {}
         yellow, white = QColor("#FFE600"), QColor("#FFFFFF")
         r = QRectF(87 * s, 215 * s, 527 * s, 645 * s)

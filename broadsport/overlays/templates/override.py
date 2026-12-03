@@ -39,6 +39,26 @@ class ButtonOverride(TemplateOverlay):
         self.src_data.update(data)
         self.refresh_context()
 
+    # -- esquerda / direita ------------------------------------------------------------
+    def _mirror_dx(self) -> float:
+        """Deslocação para pôr o grafismo do outro lado do ecrã (dados com pos="right")."""
+        if self.src_data.get("pos") != "right":
+            return 0.0
+        boxes = [(ly.x, ly.x + ly.w) for ly in self.template.layers if ly.visible and ly.w < self.template.width]
+        if not boxes:
+            return 0.0
+        x0, x1 = min(b[0] for b in boxes), max(b[1] for b in boxes)
+        return self.template.width - x1 - x0
+
+    def draw_at(self, p, w, h, theme, t_in, t_out):
+        dx = self._mirror_dx()
+        if dx:
+            p.save()
+            p.translate(dx * w / self.template.width, 0)
+        super().draw_at(p, w, h, theme, t_in, t_out)
+        if dx:
+            p.restore()
+
     def refresh_context(self) -> None:
         try:
             ctx = self.context_fn(self.src_data)

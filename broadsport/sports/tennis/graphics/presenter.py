@@ -109,11 +109,12 @@ class TennisPresenter:
             st.update_data(rows=rows, names=self.names(), countries=self.countries(),
                            title=title or f"ESTATÍSTICAS · {set_name}")
 
-    def push_player_card(self, side: int) -> None:
+    def push_player_card(self, side: int, pos: str = "left") -> None:
+        """Ficha do jogador `side` (0 = A, 1 = B), à esquerda ou à direita do ecrã."""
         ov = self.mgr.get("player_card")
         if ov:
             ov.update_data(player=self.players[side] or {"last_name": self.names()[side]},
-                           logo=self.event.get("logo", ""))
+                           logo=self.event.get("logo", ""), pos=pos)
 
     def push_player_intro(self, side: int) -> None:
         ov = self.mgr.get("player_intro")

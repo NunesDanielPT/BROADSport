@@ -59,6 +59,8 @@ def compute_stats(match: TennisMatch) -> tuple[PlayerStats, PlayerStats]:
         w, srv = r.winner, ctx.server
         rcv = other(srv)
         kind = PointKind(r.kind)
+        if kind == PointKind.CORRECTION:      # acerto manual do marcador: não conta
+            continue
         loser = other(w)
 
         s[w].total_points_won += 1

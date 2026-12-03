@@ -128,3 +128,59 @@ def test_editable_versions_presets_and_pvp(ws):
     assert st.graphics_overrides["tennis:pvp"].startswith("Player vs Player")
     gbtn.delete_preset(st, "tennis", "OPEN BELÉM")
     assert gbtn.presets(st, "tennis") == {}
+
+
+def test_player_card_side_and_player_and_corrections(ws):
+    from broadsport.overlays.templates.override import ButtonOverride
+    from broadsport.sports.tennis.graphics import buttons as gbtn
+    from broadsport.sports.tennis.graphics.starters import create_editable
+    from broadsport.sports.tennis.ui.correction_dialog import CorrectionDialog
+
+    w, _ = ws
+    db = w.db
+    a = db.save_player({"first_name": "Carlos", "last_name": "Alcaraz", "country_code": "ESP"})
+    b = db.save_player({"first_name": "Alex", "last_name": "de Minaur", "country_code": "AUS"})
+    w.prep._new()
+    w.prep.form.pick[0].set_player(db.get_player(a))
+    w.prep.form.pick[1].set_player(db.get_player(b))
+    w.prep._flush()
+    w.prep._go_live()
+    live, mgr = w.live, w.engine.overlays
+
+    def bbox():
+        mgr.take("player_card")
+        mgr.overlays["player_card"]._on_since = 0
+        import time
+        time.sleep(0.8)
+        _, box = mgr.render()
+        mgr.clear("player_card")
+        return box
+
+    live.card_player.setCurrentIndex(1)
+    live.card_pos.setCurrentIndex(0)
+    live._push_card()
+    assert mgr.get("player_card").data["player"]["last_name"] == "de Minaur"
+    left = bbox()
+    live.card_pos.setCurrentIndex(1)
+    right = bbox()
+    assert right[0] > left[0] + 500            # passou para a direita
+
+    tpl = create_editable("player_card", "tennis")
+    gbtn.assign(w.engine.settings, "tennis", "player_card", tpl.name)
+    live.apply_overrides()
+    live._push_card()
+    ov = mgr.get("player_card")
+    assert isinstance(ov, ButtonOverride) and ov.context()["player.name"] == "Alex de Minaur"
+    assert ov._mirror_dx() > 500
+
+    # correções a partir da janela
+    live._point(0)
+    live._point(1)
+    dlg = CorrectionDialog(lambda: live.match, live.pres.names(), live._after_change)
+    dlg._do(lambda: live.match.remove_last_point_of(1))
+    assert live.match.point_labels() == ("15", "0")
+    dlg._do(lambda: live.match.add_game(1))
+    assert live.match.current_set.games == [0, 1]
+    assert dlg.table.rowCount() == len(live.match.records)
+    saved = w.db.get_match(live.uid)["data"]["records"]
+    assert len(saved) == len(live.match.records)          # gravado logo

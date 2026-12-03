@@ -1,5 +1,10 @@
 # BROADSport — novidades
 
+## 0.1.13
+
+- **Corrigir marcador** (Live): tirar ou dar pontos e jogos a cada jogador, e no histórico apagar um ponto, trocar quem o ganhou ou mudar o tipo; os acertos não entram nas estatísticas e servem também para começar um jogo a meio
+- **Ficha do jogador**: escolher o jogador (A ou B) e o lado do ecrã (esquerda ou direita); muda logo se estiver no ar — também nas versões editáveis e nos seus grafismos
+
 ## 0.1.12
 
 - **Saídas só com grafismo**: o vídeo da entrada nunca sai para a régie (fica só no preview). Os modos "Programa" e "keyer interno" foram retirados (definições antigas passam sozinhas para alfa / fill+key)

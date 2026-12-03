@@ -222,6 +222,8 @@ class LiveView(QWidget):
         row.addStretch()
         row.addWidget(button("Trocar servidor", self._swap_server, tooltip="Só antes do primeiro ponto"))
         row.addWidget(button("↶ Desfazer (Ctrl+Z)", self._undo))
+        row.addWidget(button("✎ Corrigir marcador…", self._correct,
+                             tooltip="Tirar/dar pontos ou jogos a cada jogador, apagar ou trocar um ponto do histórico"))
         lay.addLayout(row)
         return w
 
@@ -244,11 +246,19 @@ class LiveView(QWidget):
         self.intro_b_btn = OverlayButton("Apresentação jogador B", "player_intro", self.mgr, lambda: self._intro(B))
         self.ov_buttons.append(self.intro_b_btn)
         gl.addWidget(self.intro_b_btn)
+        # ficha do jogador: qual jogador (A/B) e de que lado do ecrã
         row_card = QHBoxLayout()
-        for side, txt in ((A, "Ficha jogador A"), (B, "Ficha jogador B")):
-            cb_ = OverlayButton(txt, "player_card", self.mgr, lambda s_=side: self.pres.push_player_card(s_))
-            self.ov_buttons.append(cb_)
-            row_card.addWidget(cb_)
+        self.card_player = QComboBox()
+        self.card_player.addItems(["Jogador A", "Jogador B"])
+        self.card_pos = QComboBox()
+        self.card_pos.addItem("à esquerda", "left")
+        self.card_pos.addItem("à direita", "right")
+        for c in (self.card_player, self.card_pos):
+            c.currentIndexChanged.connect(self._card_changed)
+            row_card.addWidget(c)
+        cb_ = OverlayButton("Ficha do jogador", "player_card", self.mgr, self._push_card)
+        self.ov_buttons.append(cb_)
+        row_card.addWidget(cb_, 1)
         gl.addLayout(row_card)
         add("Player vs Player", "pvp", self._matchup)
         add("Apresentação do encontro (comparação)", "matchup", self._matchup)
@@ -362,6 +372,11 @@ class LiveView(QWidget):
         if len([s for s in self.match.sets if s.winner is not None]) > sets_before:
             self.status_lbl.setText("FIM DO SET — 'Resultado' mostra o parcial")
 
+    def _correct(self):
+        from .correction_dialog import CorrectionDialog
+
+        CorrectionDialog(lambda: self.match, self.pres.names(), self._after_change, self).exec()
+
     def _toggle_fault(self):
         self.pending_fault = self.fault_btn.isChecked()
 
@@ -466,6 +481,12 @@ class LiveView(QWidget):
     # =====================================================================
     # Grafismo
     # =====================================================================
+    def _push_card(self):
+        self.pres.push_player_card(self.card_player.currentIndex(), self.card_pos.currentData())
+
+    def _card_changed(self, *_):
+        self._push_card()            # se estiver no ar, muda logo
+
     def _intro(self, side: int):
         self.pres.push_player_intro(side)
 

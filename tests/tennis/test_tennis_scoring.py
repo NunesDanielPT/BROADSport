@@ -250,3 +250,34 @@ def test_atp_profile_from_copied_text():
     assert p["atp_id"] == "bt72" and p["first_name"] == "Nuno" and p["last_name"] == "Borges"
     assert p["country_code"] == "POR" and p["birth_date"] == "1997-02-19" and p["height_cm"] == 185
     assert p["plays"] == "Destro" and p["backhand"] == "Duas mãos" and p["ranking"] == 41 and p["career_high"] == 30
+
+
+def test_operator_corrections():
+    from broadsport.sports.tennis.engine.scoring import PointKind
+    from broadsport.sports.tennis.engine.stats import compute_stats
+
+    m = TennisMatch()
+    m.add_point(A)
+    m.add_point(B)
+    m.add_point(A)
+    assert m.point_labels() == ("30", "15")
+    assert m.remove_last_point_of(B)                 # o ponto do B foi engano
+    assert m.point_labels() == ("30", "0")
+    m.add_correction_point(B)
+    assert m.point_labels() == ("30", "15")
+    assert compute_stats(m)[1].total_points_won == 0   # correção não entra nas estatísticas
+    m.add_game(B)
+    assert m.current_set.games == [0, 1] and m.point_labels() == ("0", "0")
+    for _ in range(3):
+        m.add_game(A)
+    assert m.current_set.games == [3, 1]
+    assert m.remove_game(B)
+    assert m.current_set.games == [3, 0]
+    m.add_point(A, kind=PointKind.ACE) if m.server == A else m.add_point(B, kind=PointKind.ACE)
+    i = len(m.records) - 1
+    m.swap_record_winner(i)
+    assert m.records[i].kind == "normal"
+    h = m.history()
+    assert len(h) == len(m.records) and h[-1]["games"].startswith("3-0")
+    m.delete_record(i)
+    assert m.point_labels() == ("0", "0")
