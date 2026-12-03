@@ -2,5 +2,5 @@
 
 APP_NAME = "BROADSport"
 AUTHOR = "Daniel Nunes"
-__version__ = "0.1.8"
+__version__ = "0.1.9"
 GITHUB_REPO = "NunesDanielPT/BROADSport"

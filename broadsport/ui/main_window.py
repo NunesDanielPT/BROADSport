@@ -54,6 +54,15 @@ class MainWindow(QMainWindow):
             self.show_setup(first_run=True)
         else:
             self.show_home()
+            self._resume_session()
+
+    def _resume_session(self):
+        """Se o software foi abaixo a meio de um jogo, abrir logo esse jogo no LIVE."""
+        ses = self.settings.session
+        if ses.mode == "live" and ses.sport and get_sport(ses.sport):
+            log.info("Sessão anterior em LIVE (%s) — a retomar", ses.sport)
+            self.open_sport(ses.sport)
+            self.status.showMessage("Jogo retomado onde estava. Confirme o marcador e continue.", 15000)
 
     # -- menus --------------------------------------------------------------------
     def _build_menu(self):
@@ -204,16 +213,20 @@ class MainWindow(QMainWindow):
         bar.addStretch()
         bar.addWidget(button("TIRAR TUDO DO AR (Esc)", self.engine.overlays.clear_all, "Danger"))
         lay.addLayout(bar)
-        # cada desporto tem o seu separador + o separador "Testes" (barras e mil ciclos), comum a todos
+        # desportos sem modo Preparação: separador do desporto + separador "Testes" (barras e mil ciclos)
         from PySide6.QtWidgets import QTabWidget
 
         from .tests_page import TestsPage
 
-        tabs = QTabWidget()
-        tabs.addTab(ws, f"{sport.info.icon}  {sport.info.name}")
-        self.tests_page = TestsPage(self.engine)
-        tabs.addTab(self.tests_page, "Testes")
-        lay.addWidget(tabs, 1)
+        if getattr(ws, "HAS_PREP", False):
+            # o desporto tem modo Preparação/Live e a aba Testes está dentro da preparação
+            lay.addWidget(ws, 1)
+        else:
+            tabs = QTabWidget()
+            tabs.addTab(ws, f"{sport.info.icon}  {sport.info.name}")
+            self.tests_page = TestsPage(self.engine)
+            tabs.addTab(self.tests_page, "Testes")
+            lay.addWidget(tabs, 1)
         self.workspace = ws
         self._set_page(container)
         self.settings.last_sport = sport_id

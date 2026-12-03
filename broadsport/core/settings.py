@@ -102,6 +102,19 @@ class MultiviewSettings:
 
 
 @dataclass
+class SessionSettings:
+    """Onde o operador estava — para, se o software for abaixo, voltar direto ao jogo.
+
+    mode "live": ao abrir, o BROADSport entra no desporto, carrega o jogo `match_uid`
+    no modo LIVE e volta a pôr no ar os grafismos de `on_air` (marcador, torneio...).
+    """
+    sport: str = ""
+    match_uid: str = ""
+    mode: str = "prep"            # prep (preparação) | live
+    on_air: list[str] = field(default_factory=list)
+
+
+@dataclass
 class AppSettings:
     first_run_done: bool = False
     tutorial_seen: bool = False
@@ -117,6 +130,7 @@ class AppSettings:
     test_signal: dict = field(default_factory=dict)   # última configuração da aba Testes
     check_updates: bool = True
     last_sport: str = ""
+    session: SessionSettings = field(default_factory=SessionSettings)
 
 
 # ---------------------------------------------------------------------------

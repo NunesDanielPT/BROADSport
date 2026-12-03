@@ -196,6 +196,9 @@ class TestsPage(QWidget):
             if value and w.text() != value:
                 w.setText(value)
         self._apply()
+        if not self.preview.timer.isActive():   # parado por shutdown() quando se saiu do ecrã
+            self.preview.timer.start()
+        self._refresh_state()
         super().showEvent(ev)
 
     # -- ligar / desligar -------------------------------------------------------------

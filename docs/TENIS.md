@@ -1,22 +1,53 @@
 # Ténis
 
-## Operação
+## Operação — dois modos
 
-1. **Jogadores**: escreva o nome — aparecem sugestões da base de dados. Se não existir, *ATP*
-   pesquisa no site oficial e importa ficha + foto. *✎* abre/cria a ficha (com skills).
-2. **Torneio, ronda, campo**.
-3. **Formato** (ATP/WTA 3 sets, Grand Slam, pares, padel…), quem serve primeiro e quem está do lado
-   da câmara (para o tracking) ▸ *Novo encontro*.
-4. **Marcar pontos**: cada coluna é de um jogador e regista o que **esse** jogador fez:
+```
+PREPARAÇÃO ──▶ IR PARA LIVE ──▶ LIVE ──▶ Terminar jogo ──▶ PREPARAÇÃO (próximo jogo já selecionado)
+                                  └──▶ ◀ Preparação  (o jogo fica em pausa; "VOLTAR AO LIVE" retoma)
+```
+
+### Preparação (`ui/prep_view.py`, `ui/match_setup.py`)
+
+À esquerda a **lista de jogos do dia** (pode preparar todos de manhã): *+ Novo jogo* (traz já o
+torneio, campo, formato, árbitro e comentadores do jogo selecionado), *Duplicar*, ▲▼ para a ordem,
+*Apagar*, *Mostrar terminados*. À direita, separadores:
+
+- **Jogo** — jogadores (sugestões da base de dados; *ATP* importa ficha + foto; *✎* abre a ficha),
+  cabeças de série, torneio, ronda, campo, hora, formato (ATP/WTA 3 sets, Grand Slam, pares, padel…),
+  quem serve primeiro, quem começa do lado da câmara (tracking), **árbitro e comentadores deste jogo**.
+  Grava sozinho a cada alteração.
+- **Base de dados** — jogadores, encontros, exportar/importar.
+- **Grafismos** — editor de templates / PSD / GTZIP, aberto com os dados do jogo selecionado.
+- **Testes** — barras + mil ciclos. **Só existe aqui**: no LIVE não há forma de mandar teste por engano.
+  Ao ir para o LIVE com o teste no ar, o programa pergunta se o desliga.
+
+*▶ IR PARA LIVE* (ou duplo clique na lista) passa o jogo para o ar.
+
+### Live (`ui/live_view.py`)
+
+Só o que se usa durante o jogo:
+
+1. **Marcar pontos**: cada coluna é de um jogador e regista o que **esse** jogador fez:
    - *PONTO / Ás / Winner* → ganha o ponto;
    - *Dupla falta / Erro não forçado / Erro forçado / Bola fora / Rede* → o adversário ganha.
    - *Falta no 1.º serviço (F)* antes do ponto = o ponto é jogado com 2.º serviço.
    - *A/B subiu à rede* (opcional) para a estatística de pontos na rede.
    - Atalhos: **Q** ponto A, **P** ponto B, **F** falta 1.º serviço, **Ctrl+Z** desfazer, **S** marcador.
-5. **Grafismo**: cada botão faz TAKE/CLEAR (vermelho = no ar). **Esc** tira tudo.
+2. **Grafismo**: cada botão faz TAKE/CLEAR (vermelho = no ar). **Esc** tira tudo.
    *Break/Set/Match point* aparece sozinho por baixo do marcador.
+3. **Produção** (árbitro, comentadores, OBVAN, drone) — vem preenchido com os nomes do jogo.
+4. *Terminar jogo e voltar à preparação* — tira o grafismo do ar e marca o jogo como terminado.
 
-Tudo é gravado a cada ponto. Se o programa fechar a meio, ao voltar oferece-se para continuar.
+### Se o software ou o PC forem abaixo
+
+Cada ponto é gravado logo na base de dados, e `settings.json` (`session`) guarda o desporto, o jogo
+que está no LIVE e os grafismos que estão no ar (marcador, torneio…). Ao abrir o BROADSport outra vez,
+ele entra **direto nesse jogo, no LIVE, com o marcador de volta no ar** — é só continuar a marcar.
+(Tutorial e configuração inicial continuam a aparecer primeiro se ainda não foram feitos.)
+
+Base de dados: a tabela `matches` tem `status` (`prepared` / `live` / `finished`), `setup` (JSON com a
+preparação) e `sort_order` (ordem na lista). Bases antigas ganham estas colunas sozinhas.
 
 ## Regras implementadas (`scoring.py`)
 

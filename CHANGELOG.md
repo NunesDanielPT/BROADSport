@@ -1,5 +1,14 @@
 # BROADSport — novidades
 
+## 0.1.9
+
+- Ténis e padel com dois modos: **Preparação** (jogadores, torneio, formato, árbitro, comentadores, base de dados, grafismos e Testes) e **Live** (só os botões de operação)
+- Lista de **jogos preparados com antecedência**: novo, duplicar, ordenar, apagar; o próximo jogo herda torneio, campo, formato, árbitro e comentadores
+- Ao terminar o jogo volta à preparação com o jogo seguinte já selecionado; "◀ Preparação" deixa o jogo em pausa e "VOLTAR AO LIVE" retoma-o
+- **Recuperação depois de falha**: cada ponto fica gravado e, ao abrir o programa, entra direto no jogo que estava no ar, no Live, com o marcador e restantes grafismos de volta no ar
+- A aba Testes (barras e mil ciclos) passa a existir só na preparação; ao ir para o Live com o teste no ar, pergunta se o desliga
+- O árbitro e os comentadores de cada jogo vão sozinhos para os grafismos de produção quando o jogo entra no Live
+
 ## 0.1.8
 
 - Nova aba **Testes** (em cada desporto e no menu inicial): barras EBU com identificação do veículo (OBVAN), evento e relógio, e tom de 1 kHz ("mil ciclos")

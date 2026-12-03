@@ -177,9 +177,12 @@ Interface do ténis: ecrã de trabalho, base de dados, fichas, ATP e calibraçã
 | `calibration_dialog.py` | Calibrar o campo: clicar nos 4 cantos na imagem da câmara (para o tracking). |
 | `database_tab.py` | Separador "Base de dados" do ténis/padel: jogadores, encontros, exportar e importar. |
 | `dialogs.py` | Compatibilidade: as janelas do ténis estão cada uma no seu ficheiro. |
+| `live_view.py` | Modo LIVE (ténis/padel): só o que se usa durante o jogo. |
+| `match_setup.py` | Formulário de preparação de UM jogo (ténis/padel). |
 | `player_dialog.py` | Ficha do jogador: todos os campos, skills, foto e importação a partir da ATP. |
 | `player_picker.py` | Escolher um jogador: campo de nome com sugestões da base de dados, importação da ATP e ficha. |
-| `workspace.py` | Ecrã de trabalho do ténis (o padel também o usa, com as regras dele). |
+| `prep_view.py` | Modo PREPARAÇÃO (ténis/padel): preparar os jogos antes de irem para o ar. |
+| `workspace.py` | Ecrã do ténis (o padel também o usa, com as regras dele) — dois modos: |
 
 ## `broadsport/sports/volleyball/`
 

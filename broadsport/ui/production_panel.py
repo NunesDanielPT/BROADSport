@@ -67,12 +67,17 @@ class ProductionPanel(QGroupBox):
         self.mgr.get("ident").update_data(obvan=pr.obvan, line2=pr.ident_line, line3=pr.ident_line3)
         self.mgr.get("drone").update_data(text=self.drone.text())
 
-    def showEvent(self, ev):
+    def sync_from_settings(self):
+        """Volta a ler os nomes das definições (ex.: o jogo que foi para o LIVE trouxe outro árbitro)."""
         pr = self.engine.settings.production
-        for w, value in ((self.obvan, pr.obvan), (self.line2, pr.ident_line)):
+        for w, value in ((self.referee, pr.referee), (self.referee_role, pr.referee_role), (self.c1, pr.commentator1),
+                         (self.c2, pr.commentator2), (self.obvan, pr.obvan), (self.line2, pr.ident_line)):
             if w.text() != value:
                 w.setText(value)
         self._push()
+
+    def showEvent(self, ev):
+        self.sync_from_settings()
         super().showEvent(ev)
 
     def refresh(self):

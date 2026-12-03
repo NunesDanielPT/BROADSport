@@ -1,570 +1,149 @@
-"""Ecrã de trabalho do ténis (o padel também o usa, com as regras dele).
+"""Ecrã do ténis (o padel também o usa, com as regras dele) — dois modos:
 
-Separadores:
-  Encontro       — preparar o jogo, marcar pontos, pôr grafismos no ar, tracking
-  Base de dados  — jogadores (com skills), encontros, exportar/importar
+  PREPARAÇÃO  (prep_view.py)  lista de jogos do dia; para cada um: jogadores, torneio,
+                              formato, árbitro, comentadores; base de dados; editor de
+                              grafismos; aba Testes (barras + mil ciclos).
+  LIVE        (live_view.py)  só os botões de operação: pontos, TAKE/CLEAR, tracking.
 
-Cada coluna de botões de ponto pertence a UM jogador e regista o que ESSE
-jogador fez: "Ponto/Ás/Winner" dão-lhe o ponto; "Dupla falta/Erro/Fora/Rede"
-dão o ponto ao adversário. Assim as estatísticas ficam certas sem pensar.
+Fluxo:  Preparação ──▶ IR PARA LIVE ──▶ Live ──▶ Terminar jogo ──▶ Preparação (próximo jogo)
+                                          └──▶ ◀ Preparação (jogo fica em pausa, volta-se depois)
+
+Gravação: cada ponto vai logo para a base de dados e `settings.session` diz que jogo
+está no LIVE e que grafismos estão no ar. Se o software ou o PC forem abaixo, ao abrir
+o BROADSport entra direto neste jogo, no LIVE, com o marcador no ar — é só continuar.
 """
 
 from __future__ import annotations
 
 import json
 import logging
-import time
-import uuid
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLineEdit,
-                               QMessageBox, QRadioButton, QScrollArea, QSpinBox, QSplitter, QTabWidget, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
 
 from broadsport.core.paths import data_dir
-from broadsport.tracking.court import Calibration
-from broadsport.tracking.tracker import NetSportTracker
-from broadsport.ui.custom_graphics import CustomGraphicsPanel
-from broadsport.ui.production_panel import ProductionPanel
-from broadsport.ui.widgets import OverlayButton, PreviewWidget, button, label
+from broadsport.core.settings import save_settings
 
 from ..data.database import TennisDatabase
-from ..graphics.overlays import ALL_OVERLAYS
-from ..graphics.presenter import TennisPresenter, template_context
-from ..engine.scoring import A, B, PRESETS, PointKind, TennisMatch
-from ..engine.stats import STAT_SETS
-from .database_tab import DatabaseTab
-from .calibration_dialog import CalibrationDialog
-from .player_picker import PlayerPicker
+from ..engine.scoring import PRESETS, TennisMatch
+from .live_view import LiveView
+from .prep_view import PrepView
 
 log = logging.getLogger(__name__)
 
-MESSAGES = ["", "Interrupção por chuva", "Tempo médico", "Desafio (Hawk-Eye)", "Aquecimento", "Pausa de casa de banho",
-            "Mudança de campo", "Retoma em breve"]
-
 
 class TennisWorkspace(QWidget):
+    HAS_PREP = True      # a janela principal não acrescenta a aba Testes: está na preparação
     HELP = ("Q / P — ponto jogador A / B\nF — falta no 1.º serviço\nCtrl+Z — desfazer ponto\n"
-            "S — marcador (TAKE/CLEAR)")
+            "S — marcador (TAKE/CLEAR)\n\n(atalhos ativos no modo LIVE)")
 
     def __init__(self, engine, sport_id: str = "tennis", presets: dict | None = None,
                  default_preset: str = "atp_bo3"):
         super().__init__()
         self.engine, self.sport_id = engine, sport_id
-        self.db = TennisDatabase(sport_id=sport_id)
-        self.mgr = engine.overlays
-        for cls in ALL_OVERLAYS:
-            self.mgr.add(cls())
-        self.pres = TennisPresenter(self.mgr)
         self.presets = presets or PRESETS
-        self.match = TennisMatch(self.presets[default_preset])
-        self.match_uid = uuid.uuid4().hex
-        self.pending_fault = False
-        self.default_preset = default_preset
-        self.autosave_path = data_dir() / f"encontro-em-curso-{sport_id}.json"
+        self.db = TennisDatabase(sport_id=sport_id)
+        self._import_old_autosave()
 
-        self.cal = Calibration.load(sport_id)
-        tcfg = engine.settings.tracking
-        self.tracker = NetSportTracker(self.cal, lambda: self.match.player_on_near_side, tcfg.model_file,
-                                       tcfg.use_gpu, tcfg.every_n_frames, tcfg.confidence)
-        engine.frame_listeners.append(self.tracker.on_frame)
-
-        tabs = QTabWidget()
-        tabs.addTab(self._build_match_tab(), "Encontro")
-        self.db_tab = DatabaseTab(self.db, sport_id)
-        tabs.addTab(self.db_tab, "Base de dados")
+        self.prep = PrepView(engine, self.db, sport_id, self.presets, default_preset)
+        self.live = LiveView(engine, self.db, sport_id, self.presets)
+        self.prep.go_live.connect(self.go_live)
+        self.live.back.connect(self.back_to_prep)
+        self.live.on_air_changed.connect(self._on_air_changed)
+        self.stack = QStackedWidget()
+        self.stack.addWidget(self.prep)
+        self.stack.addWidget(self.live)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
-        lay.addWidget(tabs)
+        lay.addWidget(self.stack)
+        self._resume()
 
-        self._shortcuts()
-        self.mgr.listeners.append(self._refresh_overlay_buttons)
-        self.timer = QTimer(self)
-        self.timer.timeout.connect(self._tick)
-        self.timer.start(1000)
-        self._refresh()
-        self._recovery = self._read_autosave()   # ler já, antes de o novo encontro gravar por cima
-        if self._recovery:
-            QTimer.singleShot(300, self._offer_recovery)
+    # -- modos ------------------------------------------------------------------------
+    @property
+    def mode(self) -> str:
+        return "live" if self.stack.currentWidget() is self.live else "prep"
 
-    # =====================================================================
-    # Separador "Encontro"
-    # =====================================================================
-    def _build_match_tab(self) -> QWidget:
-        split = QSplitter(Qt.Orientation.Horizontal)
-        split.addWidget(self._scroll(self._build_setup_panel()))
-        split.addWidget(self._build_center())
-        split.addWidget(self._scroll(self._build_graphics_panel()))
-        split.setSizes([420, 820, 380])
-        return split
+    @property
+    def custom(self):
+        """Usado pelo menu Grafismo ▸ Editor (Ctrl+G): abre com os dados do jogo certo."""
+        return self.live.custom if self.mode == "live" else self.prep
 
-    @staticmethod
-    def _scroll(w: QWidget) -> QScrollArea:
-        sa = QScrollArea()
-        sa.setWidgetResizable(True)
-        sa.setWidget(w)
-        sa.setMinimumWidth(340)
-        sa.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        return sa
-
-    def _build_setup_panel(self) -> QWidget:
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        g = QGroupBox("Jogadores")
-        gl = QVBoxLayout(g)
-        self.pick = [PlayerPicker(self.db, "Jogador A", self._players_changed),
-                     PlayerPicker(self.db, "Jogador B", self._players_changed)]
-        for i, p in enumerate(self.pick):
-            gl.addWidget(label("Jogador A (azul)" if i == 0 else "Jogador B (laranja)"))
-            gl.addWidget(p)
-        seeds = QHBoxLayout()
-        self.seed = [QLineEdit(), QLineEdit()]
-        for i, s in enumerate(self.seed):
-            s.setPlaceholderText("Cabeça de série A" if i == 0 else "Cabeça de série B")
-            s.textChanged.connect(self._players_changed)
-            seeds.addWidget(s)
-        gl.addLayout(seeds)
-        lay.addWidget(g)
-
-        g = QGroupBox("Torneio")
-        f = QFormLayout(g)
-        self.ev_tournament = QComboBox()
-        self.ev_tournament.setEditable(True)
-        self.ev_tournament.addItems([""] + [t["name"] for t in self.db.tournaments()])
-        self.ev_round = QComboBox()
-        self.ev_round.setEditable(True)
-        self.ev_round.addItems(["", "1.ª ronda", "2.ª ronda", "3.ª ronda", "Oitavos de final", "Quartos de final",
-                                "Meias-finais", "Final", "Qualifying"])
-        self.ev_court = QLineEdit()
-        for wdg in (self.ev_tournament, self.ev_round):
-            wdg.currentTextChanged.connect(self._event_changed)
-        self.ev_court.textChanged.connect(self._event_changed)
-        f.addRow("Torneio", self.ev_tournament)
-        f.addRow("Ronda", self.ev_round)
-        f.addRow("Campo", self.ev_court)
-        lay.addWidget(g)
-
-        g = QGroupBox("Formato e início")
-        f = QFormLayout(g)
-        self.preset = QComboBox()
-        for k, fmt in self.presets.items():
-            self.preset.addItem(fmt.name, k)
-        self.preset.setCurrentIndex(self.preset.findData(self.default_preset))
-        f.addRow("Formato", self.preset)
-        srv = QHBoxLayout()
-        self.first_a, self.first_b = QRadioButton("A"), QRadioButton("B")
-        self.first_a.setChecked(True)
-        srv.addWidget(self.first_a)
-        srv.addWidget(self.first_b)
-        f.addRow("Primeiro a servir", srv)
-        near = QHBoxLayout()
-        self.near_a, self.near_b = QRadioButton("A"), QRadioButton("B")
-        self.near_a.setChecked(True)
-        near.addWidget(self.near_a)
-        near.addWidget(self.near_b)
-        f.addRow("Perto da câmara no início", near)
-        f.addRow(button("Novo encontro", self._new_match, "Primary"))
-        lay.addWidget(g)
-        lay.addStretch()
-        return w
-
-    def _build_center(self) -> QWidget:
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        self.preview = PreviewWidget(self.engine)
-        self.preview.decorate = self._decorate_preview
-        lay.addWidget(self.preview, 3)
-
-        score = QHBoxLayout()
-        self.score_lbl = [label("", "Score"), label("", "Score")]
-        col = QVBoxLayout()
-        col.addWidget(self.score_lbl[0])
-        col.addWidget(self.score_lbl[1])
-        score.addLayout(col, 1)
-        self.status_lbl = label("", "Status")
-        self.status_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        score.addWidget(self.status_lbl)
-        lay.addLayout(score)
-
-        grid = QGridLayout()
-        self.point_btn = []
-        for side in (A, B):
-            c = side * 2
-            big = button("PONTO", lambda _=False, s=side: self._point(s), "Big")
-            big.setMinimumHeight(64)
-            self.point_btn.append(big)
-            grid.addWidget(big, 0, c, 1, 2)
-            actions = [("Ás", PointKind.ACE, True), ("Winner", PointKind.WINNER, True),
-                       ("Dupla falta", PointKind.DOUBLE_FAULT, False), ("Erro não forçado", PointKind.UNFORCED_ERROR, False),
-                       ("Erro forçado", PointKind.FORCED_ERROR, False), ("Bola fora", PointKind.OUT, False),
-                       ("Rede", PointKind.NET, False)]
-            for i, (txt, kind, wins) in enumerate(actions):
-                b = button(txt, lambda _=False, s=side, k=kind, wn=wins: self._action(s, k, wn))
-                grid.addWidget(b, 1 + i // 2, c + i % 2)
-        lay.addLayout(grid)
-
-        row = QHBoxLayout()
-        self.fault_btn = button("Falta no 1.º serviço (F)", self._toggle_fault)
-        self.fault_btn.setCheckable(True)
-        row.addWidget(self.fault_btn)
-        self.net_a = QCheckBox("A subiu à rede")
-        self.net_b = QCheckBox("B subiu à rede")
-        row.addWidget(self.net_a)
-        row.addWidget(self.net_b)
-        row.addStretch()
-        row.addWidget(button("Trocar servidor", self._swap_server, tooltip="Só antes do primeiro ponto"))
-        row.addWidget(button("↶ Desfazer (Ctrl+Z)", self._undo))
-        lay.addLayout(row)
-        return w
-
-    def _build_graphics_panel(self) -> QWidget:
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        g = QGroupBox("Grafismo (clique = TAKE / CLEAR)")
-        gl = QVBoxLayout(g)
-        self.ov_buttons: list[OverlayButton] = []
-
-        def add(text, oid, before=None):
-            b = OverlayButton(text, oid, self.mgr, before)
-            self.ov_buttons.append(b)
-            gl.addWidget(b)
-            return b
-
-        add("Marcador (S)", "scorebug")
-        add("Torneio / ronda", "tournament_bug")
-        add("Apresentação jogador A", "player_intro", lambda: self._intro(A))
-        self.intro_b_btn = OverlayButton("Apresentação jogador B", "player_intro", self.mgr, lambda: self._intro(B))
-        self.ov_buttons.append(self.intro_b_btn)
-        gl.addWidget(self.intro_b_btn)
-        add("Apresentação do encontro", "matchup", self._matchup)
-        srow = QHBoxLayout()
-        self.stat_set = QComboBox()
-        self.stat_set.addItems(list(STAT_SETS))
-        self.stat_set.setCurrentText("Resumo do encontro")
-        self.stat_set.currentTextChanged.connect(lambda *_: self.pres.push_stats(self.match, self.stat_set.currentText()))
-        srow.addWidget(self.stat_set, 1)
-        sb = OverlayButton("Estatísticas", "stats", self.mgr,
-                           lambda: self.pres.push_stats(self.match, self.stat_set.currentText()))
-        self.ov_buttons.append(sb)
-        srow.addWidget(sb, 1)
-        gl.addLayout(srow)
-        add("Mapa de calor / distância", "heatmap", self._push_movement)
-        add("Resultado (set / final)", "result")
-        self.auto_hl = QCheckBox("Break/Set/Match point automático")
-        self.auto_hl.setChecked(True)
-        self.auto_hl.toggled.connect(lambda v: setattr(self.pres, "auto_highlight", v))
-        gl.addWidget(self.auto_hl)
-        lay.addWidget(g)
-
-        g = QGroupBox("Mensagem")
-        gl = QVBoxLayout(g)
-        self.msg = QComboBox()
-        self.msg.setEditable(True)
-        self.msg.addItems(MESSAGES)
-        self.msg_sub = QLineEdit()
-        self.msg_sub.setPlaceholderText("Texto pequeno (opcional)")
-        gl.addWidget(self.msg)
-        gl.addWidget(self.msg_sub)
-        mb = OverlayButton("Mensagem", "message", self.mgr, self._push_message)
-        self.ov_buttons.append(mb)
-        gl.addWidget(mb)
-        sp = QHBoxLayout()
-        self.speed = QSpinBox()
-        self.speed.setRange(0, 270)
-        self.speed.setSuffix(" km/h")
-        sp.addWidget(self.speed, 1)
-        spb = OverlayButton("Velocidade serviço", "serve_speed", self.mgr, self._push_speed)
-        self.ov_buttons.append(spb)
-        sp.addWidget(spb, 1)
-        gl.addLayout(sp)
-        lay.addWidget(g)
-
-        self.production = ProductionPanel(self.engine)
-        self.ov_buttons += self.production.buttons
-        lay.addWidget(self.production)
-
-        self.custom = CustomGraphicsPanel(self.engine, self.sport_id,
-                                          lambda: template_context(self.pres, self.match, self.custom.side),
-                                          player_names=self.pres.names)
-        self.ov_buttons.append(self.custom.take_btn)
-        lay.addWidget(self.custom)
-
-        g = QGroupBox("Tracking dos jogadores")
-        gl = QVBoxLayout(g)
-        self.track_on = QCheckBox("Ativar tracking")
-        self.track_on.toggled.connect(self._toggle_tracking)
-        gl.addWidget(self.track_on)
-        self.track_debug = QCheckBox("Mostrar deteções no preview")
-        self.track_debug.setChecked(True)
-        gl.addWidget(self.track_debug)
-        row = QHBoxLayout()
-        row.addWidget(button("Calibrar campo", self._calibrate))
-        self.track_pause = button("Pausar", self._toggle_pause)
-        self.track_pause.setCheckable(True)
-        row.addWidget(self.track_pause)
-        row.addWidget(button("Zerar", self._reset_tracking))
-        gl.addLayout(row)
-        self.track_info = label("", "Muted", wrap=True)
-        gl.addWidget(self.track_info)
-        lay.addWidget(g)
-        lay.addStretch()
-        return w
-
-    # =====================================================================
-    # Pontuação
-    # =====================================================================
-    def _point(self, side: int):
-        self._add(side, PointKind.NORMAL)
-
-    def _action(self, side: int, kind: PointKind, wins: bool):
-        """`side` é quem fez a ação. wins=True -> ganha o ponto; False -> o adversário ganha."""
-        if kind == PointKind.ACE and side != self.match.server:
-            self.status_lbl.setText("Só quem serve pode fazer ás")
+    def go_live(self, uid: str, on_air: list[str] | None = None):
+        if self.live.uid and self.live.uid != uid:
+            self.live.shutdown_match()        # grava o jogo anterior (fica em pausa) e tira o grafismo dele
+        if not self.live.load(uid, on_air):
             return
-        if kind == PointKind.DOUBLE_FAULT and side != self.match.server:
-            self.status_lbl.setText("Só quem serve faz dupla falta")
-            return
-        self._add(side if wins else 1 - side, kind)
+        self.prep.on_air_uid = uid
+        self.stack.setCurrentWidget(self.live)
+        self.live.setFocus()
+        self._store_session(uid, "live")
 
-    def _add(self, winner: int, kind: PointKind):
-        if self.match.finished:
-            QMessageBox.information(self, "Encontro", "O encontro já terminou. Crie um novo encontro.")
-            return
-        if self.pres.started_at is None:
-            self.pres.started_at = time.time()
-        at_net = A if self.net_a.isChecked() else (B if self.net_b.isChecked() else None)
-        sets_before = len([s for s in self.match.sets if s.winner is not None])
+    def back_to_prep(self, finished: bool):
+        uid = self.live.uid
+        if finished:
+            self.live.uid = None
+            self.prep.on_air_uid = None
+        self._store_session(None if finished else uid, "prep")
+        self.stack.setCurrentWidget(self.prep)
+        nxt = None
+        if finished:   # selecionar o próximo jogo preparado
+            nxt = next((p["uid"] for p in self.db.plans() if p["status"] == "prepared"), None)
+        self.prep.refresh_list(nxt or uid)
+
+    # -- sessão (recuperação depois de crash) ---------------------------------------------
+    def _store_session(self, uid: str | None, mode: str):
+        s = self.engine.settings.session
+        s.sport, s.match_uid, s.mode = self.sport_id, uid or "", mode
+        if mode != "live":
+            s.on_air = []
+        self._persist()
+
+    def _on_air_changed(self, ids: list):
+        s = self.engine.settings.session
+        if self.mode == "live" and s.on_air != ids:
+            s.on_air = list(ids)
+            self._persist()
+
+    def _persist(self):
         try:
-            self.match.add_point(winner, serve=2 if self.pending_fault else 1, kind=kind, at_net=at_net)
-        except ValueError as exc:
-            self.status_lbl.setText(str(exc))
-            return
-        self.pending_fault = False
-        self.fault_btn.setChecked(False)
-        self.net_a.setChecked(False)
-        self.net_b.setChecked(False)
-        self._after_change()
-        if len([s for s in self.match.sets if s.winner is not None]) > sets_before:
-            self.status_lbl.setText("FIM DO SET — 'Resultado' mostra o parcial")
-
-    def _toggle_fault(self):
-        self.pending_fault = self.fault_btn.isChecked()
-
-    def _undo(self):
-        self.match.undo()
-        self._after_change()
-
-    def _swap_server(self):
-        if self.match.records:
-            QMessageBox.information(self, "Servidor", "Só é possível trocar antes do primeiro ponto.")
-            return
-        self.match.first_server = 1 - self.match.first_server
-        self.match.replay()
-        self._after_change()
-
-    def _new_match(self):
-        if self.match.records and not self.match.finished and QMessageBox.question(
-                self, "Novo encontro", "Há um encontro a decorrer. Começar outro?") != QMessageBox.StandardButton.Yes:
-            return
-        self.match = TennisMatch(self.presets[self.preset.currentData()], A if self.first_a.isChecked() else B,
-                                 self.near_a.isChecked())
-        self.match_uid = uuid.uuid4().hex
-        self.pres.started_at = None
-        self.tracker.reset()
-        self._after_change()
-
-    def _after_change(self):
-        self._refresh()
-        self._save()
-
-    def _refresh(self):
-        m = self.match
-        names = self.pres.names()
-        pts = m.point_labels()
-        for side in (A, B):
-            serve = "●" if (m.server == side and not m.finished) else "  "
-            sets = "  ".join(str(s.games[side]) for s in m.sets)
-            self.score_lbl[side].setText(f"{serve} {names[side]:<14}   {sets}    [{pts[side]}]")
-            self.point_btn[side].setText(f"PONTO {names[side]}  ({'Q' if side == A else 'P'})")
-        hl = m.highlight()
-        status = {"deuce": "IGUAIS", "advantage": "VANTAGEM", "deciding_point": "PONTO DECISIVO",
-                  "tiebreak": "TIE-BREAK", "match_tiebreak": "MATCH TIE-BREAK"}.get(m.game_status(), "")
-        if m.finished:
-            status = f"VENCEDOR: {names[m.winner]}  {m.score_line()}"
-        elif hl:
-            status = f"{hl[0]} {names[hl[1]]}"
-        if self.pending_fault:
-            status += "  · 2.º serviço"
-        self.status_lbl.setText(status)
-        self.pres.seeds = [s.text().strip() for s in self.seed]
-        self.pres.push_all(m)
-        if hasattr(self, "custom"):
-            self.custom.update_context()
-        if self.mgr.get("stats") and self.mgr.get("stats").is_on:
-            self.pres.push_stats(m, self.stat_set.currentText())
-        self._refresh_overlay_buttons()
-
-    def _refresh_overlay_buttons(self):
-        for b in self.ov_buttons:
-            b.refresh()
-
-    # =====================================================================
-    # Grafismo
-    # =====================================================================
-    def _players_changed(self):
-        self.pres.players = [self.pick[0].player, self.pick[1].player]
-        pa, pb = self.pres.players
-        self.pres.h2h = self.db.head_to_head(pa["id"], pb["id"]) if pa.get("id") and pb.get("id") else None
-        self._refresh()
-
-    def _event_changed(self, *_):
-        self.pres.event = {"tournament": self.ev_tournament.currentText().strip(),
-                           "round": self.ev_round.currentText().strip(), "court": self.ev_court.text().strip()}
-        self._refresh()
-
-    def _intro(self, side: int):
-        self.pres.push_player_intro(side)
-
-    def _matchup(self):
-        self.pres.push_all(self.match)
-
-    def _push_message(self):
-        self.mgr.get("message").update_data(text=self.msg.currentText(), subtext=self.msg_sub.text())
-
-    def _push_speed(self):
-        self.mgr.get("serve_speed").update_data(kmh=self.speed.value(), name=self.pres.names()[self.match.server])
-
-    def _push_movement(self):
-        self.pres.movement = self.tracker.movement_payload()
-        self.pres.push_all(self.match)
-        if self.mgr.get("stats").is_on:
-            self.pres.push_stats(self.match, self.stat_set.currentText())
-
-    # =====================================================================
-    # Tracking
-    # =====================================================================
-    def _toggle_tracking(self, on: bool):
-        if on and not self.cal.valid:
-            QMessageBox.information(self, "Tracking", "Primeiro calibre o campo (clique nos 4 cantos).")
-            self.track_on.setChecked(False)
-            self._calibrate()
-            return
-        if on:
-            self.tracker.start()
-        else:
-            self.tracker.stop()
-
-    def _toggle_pause(self):
-        self.tracker.paused = self.track_pause.isChecked()
-
-    def _reset_tracking(self):
-        if QMessageBox.question(self, "Tracking", "Zerar distâncias e mapas de calor?") == QMessageBox.StandardButton.Yes:
-            self.tracker.reset()
-
-    def _calibrate(self):
-        dlg = CalibrationDialog(self.engine, self.sport_id, self)
-        if dlg.exec():
-            self.cal = dlg.calibration
-            self.tracker.cal = self.cal
-
-    def _decorate_preview(self, img):
-        if self.track_on.isChecked() and self.track_debug.isChecked():
-            import cv2
-            h, w = img.shape[:2]
-            frame = self.engine.latest_input()
-            if frame is not None:
-                big = self.tracker.debug_draw(frame.bgra)
-                overlay = cv2.resize(big, (w, h))
-                return cv2.addWeighted(img, 0.35, overlay, 0.65, 0)
-        return img
-
-    def _tick(self):
-        if self.track_on.isChecked():
-            p = self.tracker.players
-            self.track_info.setText(
-                f"{self.tracker.detector_name or 'a carregar…'} · {self.tracker.analysis_fps:.1f} análises/s\n"
-                f"A: {p[0].distance_m:.0f} m   B: {p[1].distance_m:.0f} m"
-                + ("" if self.cal.valid else "\n⚠ campo por calibrar"))
-            if self.mgr.get("heatmap").is_on:
-                self._push_movement()
-        else:
-            self.track_info.setText("Desligado" if self.cal.valid else "Desligado · campo por calibrar")
-        if self.mgr.get("result").is_on:
-            self.pres.push_all(self.match)
-
-    # =====================================================================
-    # Atalhos, gravação e recuperação
-    # =====================================================================
-    def _shortcuts(self):
-        for key, fn in (("Q", lambda: self._point(A)), ("P", lambda: self._point(B)),
-                        ("F", lambda: (self.fault_btn.toggle(), self._toggle_fault())),
-                        ("Ctrl+Z", self._undo), ("S", lambda: (self.mgr.toggle("scorebug"),
-                                                              self._refresh_overlay_buttons()))):
-            sc = QShortcut(QKeySequence(key), self)
-            sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-            sc.activated.connect(fn)
-
-    def _save(self):
-        data = self.match.to_dict()
-        payload = {"uid": self.match_uid, "match": data, "players": [p.get("id") for p in self.pres.players],
-                   "event": self.pres.event, "started_at": self.pres.started_at, "tracking": self.tracker.to_dict()}
-        try:
-            self.autosave_path.write_text(json.dumps(payload), encoding="utf-8")
+            save_settings(self.engine.settings)
         except OSError:
-            log.exception("autosave")
-        if not self.match.records:
+            log.exception("gravar sessão")
+
+    def _resume(self):
+        s = self.engine.settings.session
+        if s.sport == self.sport_id and s.mode == "live" and s.match_uid:
+            row = self.db.get_match(s.match_uid)
+            if row:
+                log.info("A retomar o jogo %s no LIVE", s.match_uid)
+                self.go_live(s.match_uid, list(s.on_air))
+                return
+        if s.sport == self.sport_id and s.match_uid and self.db.get_match(s.match_uid):
+            self.prep.on_air_uid = s.match_uid
+            self.live.load(s.match_uid)          # jogo em pausa: pronto para "VOLTAR AO LIVE"
+            self.prep.refresh_list(s.match_uid)
+
+    def _import_old_autosave(self):
+        """Versões ≤ 0.1.8 gravavam o jogo em curso num JSON: passa para a lista de jogos."""
+        path = data_dir() / f"encontro-em-curso-{self.sport_id}.json"
+        if not path.exists():
             return
         try:
-            t_id = self.db.save_tournament(self.pres.event["tournament"]) if self.pres.event.get("tournament") else None
-            pa, pb = self.pres.players
-            self.db.save_match(self.match_uid, data, player_a_id=pa.get("id"), player_b_id=pb.get("id"),
-                               tournament_id=t_id, round_name=self.pres.event.get("round", ""),
-                               court=self.pres.event.get("court", ""), tracking=self.tracker.to_dict(),
-                               score_line=self.match.score_line(), winner=self.match.winner,
-                               finished=self.match.finished)
-            if self.match.finished:
-                self.db_tab.fill_matches()
-        except Exception:
-            log.exception("guardar encontro")
-
-    def _read_autosave(self):
-        if not self.autosave_path.exists():
-            return None
-        try:
-            payload = json.loads(self.autosave_path.read_text(encoding="utf-8"))
+            payload = json.loads(path.read_text(encoding="utf-8"))
             m = TennisMatch.from_dict(payload["match"])
+            if m.records and not m.finished and not self.db.get_match(payload.get("uid", "")):
+                pa, pb = (payload.get("players") or [None, None])[:2]
+                ev = payload.get("event") or {}
+                uid = self.db.create_plan({**ev, "first_server": m.first_server}, pa, pb)
+                tracking = dict(payload.get("tracking") or {}, started_at=payload.get("started_at"))
+                self.db.save_match(uid, m.to_dict(), player_a_id=pa, player_b_id=pb, round_name=ev.get("round", ""),
+                                   court=ev.get("court", ""), tracking=tracking, score_line=m.score_line(),
+                                   status="live")
+                self.db.update_plan(uid, {**ev, "first_server": m.first_server}, pa, pb)
+            path.rename(path.with_suffix(".json.importado"))
         except Exception:
-            return None
-        return (payload, m) if m.records and not m.finished else None
-
-    def _offer_recovery(self):
-        payload, m = self._recovery
-        self._recovery = None
-        if self.match.records:   # o operador já começou outro encontro
-            return
-        if QMessageBox.question(self, "Recuperar encontro",
-                                f"Há um encontro por acabar ({m.score_line() or 'início'}). Continuar esse encontro?") \
-                != QMessageBox.StandardButton.Yes:
-            return
-        self.match, self.match_uid = m, payload.get("uid", self.match_uid)
-        self.pres.started_at = payload.get("started_at")
-        for picker, pid in zip(self.pick, payload.get("players", [])):
-            if pid:
-                picker.set_player(self.db.get_player(pid))
-        ev = payload.get("event") or {}
-        self.ev_tournament.setCurrentText(ev.get("tournament", ""))
-        self.ev_round.setCurrentText(ev.get("round", ""))
-        self.ev_court.setText(ev.get("court", ""))
-        self.tracker.load_dict(payload.get("tracking") or {})
-        self._refresh()
+            log.exception("importar autosave antigo")
 
     def shutdown(self):
-        self._save()
-        self.tracker.stop()
-        if self.tracker.on_frame in self.engine.frame_listeners:
-            self.engine.frame_listeners.remove(self.tracker.on_frame)
-        if self._refresh_overlay_buttons in self.mgr.listeners:
-            self.mgr.listeners.remove(self._refresh_overlay_buttons)
-        self.timer.stop()
-        self.preview.timer.stop()
+        """Fechar o desporto (ou o programa): grava tudo. A sessão fica como está, para retomar."""
+        self.prep.shutdown()
+        self.live.shutdown()
