@@ -117,3 +117,16 @@ def test_external_clock_udp(env):
             break
     lst.stop()
     assert got and got[0]["seconds"] == 47 * 60 + 12 and got[0]["period"] == 2
+
+
+def test_teams_tab_api_buttons(env):
+    from broadsport.core.settings import load_settings
+
+    ws = _ws(load_settings())
+    tab = ws.prep.teams
+    tab._examples()
+    assert not tab.update_btn.isEnabled()       # equipas de exemplo não vêm da API
+    t = ws.db.teams()[0]
+    ws.db.save_team({"id": t["id"], "api_id": 211})
+    tab.refresh(t["id"])
+    assert tab.update_btn.isEnabled()

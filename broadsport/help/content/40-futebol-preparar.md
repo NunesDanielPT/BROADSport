@@ -13,6 +13,20 @@ O futebol segue as Leis do Jogo (IFAB), como na UEFA e na Liga Portugal. Trabalh
 
 ![Equipas](img/fb-equipas.png)
 
+### Importar equipas automaticamente (API-Football)
+Em vez de escrever o plantel à mão:
+1. **Uma vez só**: crie conta grátis em *dashboard.api-football.com* (plano Free, sem cartão), copie a
+   **API Key** e cole-a em **Definições ▸ Dados desportivos** ▸ *Testar ligação* ▸ *Guardar*.
+2. **Importar equipa…** ▸ escreva o nome (ex.: "Benfica") ▸ *Procurar* ▸ escolha a equipa ▸
+   **Importar equipa e plantel**. Entram o logótipo, estádio, treinador (com foto) e todos os jogadores com
+   número, nome, posição, nacionalidade, nascimento, altura e foto.
+3. Quando houver mudanças no plantel: selecione a equipa ▸ **Atualizar plantel**. Os novos entram, os que
+   ficam são atualizados (número, posição, foto) e os que saíram ficam *fora do plantel* — não se apagam, para
+   os jogos antigos continuarem certos. O que mudou à mão (nome na camisola, cores, nome curto) fica.
+
+Cada importação gasta ~5 dos 100 pedidos grátis por dia. Faça-a na véspera: no dia do jogo está tudo
+guardado no PC e não é preciso internet. Confirme que tem direito a usar fotos e logótipos na emissão.
+
 ## 2. O jogo (separador Jogo)
 - **Competição** (com o seu **logótipo**), jornada/fase, estádio, data/hora e **Regras**:
   Campeonato (9 suplentes), UEFA fase de liga (12 suplentes), UEFA eliminatória e Taças (prolongamento

@@ -1,5 +1,11 @@
 # BROADSport — novidades
 
+## 0.1.21
+
+- **Futebol: importar equipas automaticamente** da **API-Football** (plano grátis, 100 pedidos por dia): Equipas ▸ **Importar equipa…** procura pelo nome e traz logótipo, estádio, treinador com foto e o plantel completo (número, nome, posição, nacionalidade, nascimento, altura, peso, foto)
+- **Atualizar plantel**: entram os novos, atualizam-se os que ficam, os que saíram ficam fora do plantel (não se apagam); o que mudou à mão não é substituído
+- **Definições ▸ Dados desportivos**: de onde vêm os dados, como fazer a inscrição grátis, onde colar a chave, **Testar ligação** (plano e pedidos de hoje), época e limites
+
 ## 0.1.20
 
 - **Tutorial de início novo**: boas-vindas e para que serve o programa (open source, criado por Daniel Nunes), os desportos por alto, primeiros passos, **definições em detalhe** e **cuidados a ter** (formatos, fill + key, rede/NDI, computador, dados e direitos)

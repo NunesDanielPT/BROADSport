@@ -90,6 +90,15 @@ class PerformanceSettings:
 
 
 @dataclass
+class SportsDataSettings:
+    """Definições ▸ Dados desportivos — de onde vêm as equipas e jogadores importados."""
+    provider: str = "api-football"   # API-Football (api-sports.io), plano grátis 100 pedidos/dia
+    api_key: str = ""                # chave pessoal (fica só neste PC, em settings.json)
+    season: int = 0                  # 0 = época atual automática (a partir de julho conta a nova)
+    download_photos: bool = True
+
+
+@dataclass
 class ProductionSettings:
     """Equipa e identificação da emissão (grafismos de produção e aba Testes)."""
     obvan: str = ""                  # identificação do veículo / régie
@@ -140,6 +149,7 @@ class AppSettings:
     performance: PerformanceSettings = field(default_factory=PerformanceSettings)
     multiview: MultiviewSettings = field(default_factory=MultiviewSettings)
     production: ProductionSettings = field(default_factory=ProductionSettings)
+    sports_data: SportsDataSettings = field(default_factory=SportsDataSettings)
     test_signal: dict = field(default_factory=dict)   # última configuração da aba Testes
     check_updates: bool = True
     last_sport: str = ""

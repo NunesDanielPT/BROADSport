@@ -51,6 +51,16 @@ que estiver aberto (o jogo continua no ar) e **só muda alguma coisa ao carregar
 
 ![Desempenho](img/definicoes-desempenho.png)
 
+## Dados desportivos
+De onde vêm as equipas e jogadores importados: a **API-Football** (api-sports.io), com a Liga Portugal,
+Taças, UEFA e as principais ligas.
+- É preciso **inscrição grátis** em *dashboard.api-football.com* (plano Free: 100 pedidos por dia, sem cartão).
+- Cole a **API Key** no campo, use **Testar ligação** (mostra o plano e os pedidos gastos hoje — o teste não
+  gasta pedidos) e **Guardar**.
+- **Época**: automática (a partir de julho conta a nova) ou uma época fixa.
+- A chave é pessoal e fica só neste computador. Não use sites como o Transfermarkt: os termos proíbem a
+  recolha automática.
+
 ## Atalhos, Atualizações, Novidades, Sobre
 - **Atualizações**: versão instalada, *Procurar agora*, procurar ao abrir (também de 6 em 6 horas).
 - **Sobre**: criador, GitHub, pasta de dados e registos.

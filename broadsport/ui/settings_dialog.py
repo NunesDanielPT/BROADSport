@@ -1,6 +1,6 @@
 """Janela "Definições" (Ctrl+,) — menu lateral com as secções, como no MapSim.
 
-    Geral | Rede | Áudio | Entrada de vídeo | Saídas | Multiview | Desempenho | Atalhos | Atualizações |
+    Geral | Rede | Áudio | Entrada de vídeo | Saídas | Multiview | Desempenho | Dados desportivos | Atalhos | Atualizações |
     Novidades | Sobre
 
 Pode ser redimensionada; cada página faz scroll sozinha. Abre por cima do que estiver
@@ -135,6 +135,7 @@ class SettingsDialog(QDialog):
         self.forms = _Forms(settings)
         tabs = self.forms.pages
         tabs.addTab(self._scroll(self._performance(settings)), "Desempenho")
+        tabs.addTab(self._scroll(self._sports_data(settings)), "Dados desportivos")
         tabs.addTab(self._scroll(self._shortcuts(shortcuts_text)), "Atalhos")
         tabs.addTab(self._scroll(self._updates()), "Atualizações")
         tabs.addTab(self._news(), "Novidades")
@@ -221,6 +222,108 @@ class SettingsDialog(QDialog):
             self.track_dev.setCurrentIndex(max(0, self.track_dev.findData(cur)))
         run_async(perf.list_gpus, got, lambda _e: None)
         return w
+
+    def _sports_data(self, settings: AppSettings) -> QWidget:
+        from PySide6.QtWidgets import QCheckBox, QLineEdit, QSpinBox
+
+        from broadsport.sports.football.data import apifootball as af
+
+        sd = settings.sports_data
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.setContentsMargins(28, 22, 28, 22)
+        lay.addWidget(label("Dados desportivos", "H1"))
+        lay.addWidget(label(
+            "Para não ter de escrever as equipas à mão, o BROADSport pode importar automaticamente a equipa, "
+            "o plantel (número, nome, posição, nacionalidade, data de nascimento, altura), as fotos dos "
+            "jogadores, o treinador e o logótipo. Depois basta \"Atualizar plantel\" quando houver mudanças.",
+            "Muted", wrap=True))
+
+        lay.addSpacing(10)
+        lay.addWidget(label("De onde vêm os dados", "H2"))
+        lay.addWidget(label(
+            "<b>API-Football</b> (da API-SPORTS, api-sports.io) — um serviço feito para programas como este, com "
+            "mais de 1100 competições (Liga Portugal, Liga 2, Taça, UEFA Champions/Europa/Conference, ligas "
+            "europeias, seleções…).", "", wrap=True))
+        lay.addWidget(_link(af.DOCS_URL, "Documentação da API-Football ↗"))
+
+        lay.addSpacing(10)
+        lay.addWidget(label("É preciso inscrição (grátis)", "H2"))
+        lay.addWidget(label(
+            "1. Crie uma conta em <b>dashboard.api-football.com</b> — o plano <b>Free</b> não pede cartão.<br>"
+            "2. No painel, copie a <b>API Key</b> (em \"Account ▸ My Access\").<br>"
+            "3. Cole a chave abaixo, carregue em <b>Testar ligação</b> e depois em <b>Guardar</b>.<br>"
+            "4. Futebol ▸ Preparação ▸ Equipas ▸ <b>Importar equipa…</b>", "", wrap=True))
+        row = QHBoxLayout()
+        row.addWidget(_link(af.SIGNUP_URL, "Criar conta grátis ↗"))
+        row.addSpacing(18)
+        row.addWidget(_link(af.DASHBOARD_URL, "Abrir o painel (ver a chave e os pedidos) ↗"))
+        row.addStretch()
+        lay.addLayout(row)
+
+        lay.addSpacing(10)
+        f = QFormLayout()
+        keyrow = QHBoxLayout()
+        self.api_key = QLineEdit(sd.api_key)
+        self.api_key.setPlaceholderText("cole aqui a API Key (32 caracteres)")
+        self.api_key.setEchoMode(QLineEdit.EchoMode.Password)
+        keyrow.addWidget(self.api_key, 1)
+        show = QCheckBox("Mostrar")
+        show.toggled.connect(lambda on: self.api_key.setEchoMode(
+            QLineEdit.EchoMode.Normal if on else QLineEdit.EchoMode.Password))
+        keyrow.addWidget(show)
+        f.addRow("Chave da API (API Key)", keyrow)
+        self.api_season = QSpinBox()
+        self.api_season.setRange(0, 2100)
+        self.api_season.setSpecialValueText(f"Automática ({af.current_season()}/{af.current_season() + 1 - 2000})")
+        self.api_season.setValue(sd.season or 0)
+        f.addRow("Época", self.api_season)
+        self.api_photos = QCheckBox("Descarregar as fotos dos jogadores e os logótipos")
+        self.api_photos.setChecked(sd.download_photos)
+        f.addRow(self.api_photos)
+        lay.addLayout(f)
+        row = QHBoxLayout()
+        row.addWidget(button("Testar ligação", self._test_api, "Primary"))
+        self.api_result = label("O teste não gasta pedidos do plano.", "Muted", wrap=True)
+        row.addWidget(self.api_result, 1)
+        lay.addLayout(row)
+
+        lay.addSpacing(10)
+        lay.addWidget(label("Limites e cuidados", "H2"))
+        lay.addWidget(label(
+            "• Plano grátis: <b>100 pedidos por dia</b> (renova à meia-noite UTC). Importar ou atualizar uma "
+            "equipa gasta cerca de 5 pedidos — dá para ~20 equipas por dia. As fotos e logótipos não contam.<br>"
+            "• No plano grátis algumas épocas recentes podem não ter as fichas completas; nesse caso entram o "
+            "número, posição, idade e foto, e o resto pode ser preenchido à mão.<br>"
+            "• Importe as equipas na véspera, com internet — no dia do jogo tudo fica guardado neste PC e não é "
+            "preciso ligação.<br>"
+            "• A chave é pessoal: fica só neste computador (no ficheiro de definições) e só é enviada à "
+            "API-Football. Não a partilhe.<br>"
+            "• Os nomes, fotos e logótipos pertencem aos clubes e fornecedores; confirme que tem direito a usá-los "
+            "na emissão. O que mudar à mão (nome na camisola, cores) não é apagado ao atualizar.<br>"
+            "• Porque não o Transfermarkt ou outros sites: os termos desses sites proíbem a recolha automática.",
+            "", wrap=True))
+        lay.addStretch()
+        return w
+
+    def _test_api(self):
+        from broadsport.sports.football.data.apifootball import ApiFootball
+
+        from .widgets import run_async
+
+        key = self.api_key.text().strip()
+        if not key:
+            self.api_result.setText("⚠ Cole primeiro a chave.")
+            return
+        self.api_result.setText("A testar…")
+
+        def ok(st):
+            plan = st["plan"] or "?"
+            who = f" — {st['name']}" if st["name"] else ""
+            end = f", válido até {st['end']}" if st["end"] else ""
+            self.api_result.setText(f"✔ Ligado{who}. Plano {plan}{end}. "
+                                    f"Pedidos hoje: {st['used']} de {st['limit']}.")
+        run_async(lambda: ApiFootball(key).status(), ok, lambda e: self.api_result.setText(f"⚠ {e}"))
 
     def _test_detector(self):
         import time
@@ -345,6 +448,9 @@ class SettingsDialog(QDialog):
         r.tracking.use_gpu = self.track_gpu.isChecked()
         r.tracking.gpu_device = self.track_dev.currentData() or 0
         r.tracking.every_n_frames = self.track_every.currentData() or 2
+        r.sports_data.api_key = self.api_key.text().strip()
+        r.sports_data.season = self.api_season.value()
+        r.sports_data.download_photos = self.api_photos.isChecked()
         self.result_settings = r
         self.accept()
 

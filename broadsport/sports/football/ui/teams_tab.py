@@ -42,6 +42,17 @@ class TeamsTab(QWidget):
         row.addWidget(button("+ Nova equipa", self._new, "Primary"))
         row.addWidget(button("Apagar", self._delete, "Danger"))
         ll.addLayout(row)
+        api = QHBoxLayout()
+        api.addWidget(button("Importar equipa…", self._api_import, "Primary",
+                             tooltip="Equipa, plantel, fotos e treinador da API-Football "
+                                     "(chave em Definições ▸ Dados desportivos)"))
+        self.update_btn = button("Atualizar plantel", self._api_refresh,
+                                 tooltip="Voltar a ler o plantel da API-Football: entram os novos, "
+                                         "atualizam-se os que ficam, os que saíram ficam fora do plantel")
+        api.addWidget(self.update_btn)
+        ll.addLayout(api)
+        self.api_status = label("", "Muted", wrap=True)
+        ll.addWidget(self.api_status)
         ll.addWidget(button("Criar equipas de exemplo", self._examples,
                             tooltip="Duas equipas inventadas com plantel e logótipo, para experimentar"))
         left.setMinimumWidth(260)
@@ -161,6 +172,7 @@ class TeamsTab(QWidget):
         self._fill_players()
         for w in (self.f_name, self.f_short, self.f_city, self.f_stadium, self.f_coach, self.table):
             w.setEnabled(bool(t))
+        self.update_btn.setEnabled(bool(t.get("api_id")))
         self._loading = False
 
     def _fill_players(self):
@@ -199,6 +211,34 @@ class TeamsTab(QWidget):
         self.team_id = None
         self.refresh()
         self.changed.emit()
+
+    # -- API-Football -------------------------------------------------------------------------
+    def _api_import(self):
+        from .api_import import ImportTeamDialog, ensure_key
+
+        key = ensure_key(self)
+        if not key:
+            return
+        dlg = ImportTeamDialog(self, self.db, key)
+        if dlg.exec() and dlg.team_id:
+            self.refresh(dlg.team_id)
+            self.changed.emit()
+
+    def _api_refresh(self):
+        from .api_import import ensure_key, run_import
+
+        t = self.db.get_team(self.team_id) if self.team_id else None
+        if not t or not t.get("api_id") or not ensure_key(self):
+            return
+        self.update_btn.setEnabled(False)
+
+        def done(_rep):
+            self.api_status.setText("")
+            self.refresh(self.team_id)
+            self.changed.emit()
+
+        run_import(self, self.db, t["api_id"], done, self.api_status,
+                   lambda _e: self.update_btn.setEnabled(True))
 
     def _examples(self):
         from ..data.samples import create_examples

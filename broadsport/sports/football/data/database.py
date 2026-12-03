@@ -46,7 +46,8 @@ CREATE TABLE IF NOT EXISTS teams (
     coach_photo TEXT DEFAULT '',
     country_code TEXT DEFAULT '',
     notes       TEXT DEFAULT '',
-    updated_at  TEXT DEFAULT ''
+    updated_at  TEXT DEFAULT '',
+    api_id      INTEGER                   -- id na API-Football (importar / atualizar plantel)
 );
 CREATE TABLE IF NOT EXISTS players (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -61,11 +62,13 @@ CREATE TABLE IF NOT EXISTS players (
     nationality TEXT DEFAULT '',
     birth_date  TEXT DEFAULT '',
     height_cm   INTEGER,
+    weight_kg   INTEGER,
     foot        TEXT DEFAULT '',          -- Direito / Esquerdo / Ambos
     photo_path  TEXT DEFAULT '',
     captain     INTEGER DEFAULT 0,
     active      INTEGER DEFAULT 1,
-    notes       TEXT DEFAULT ''
+    notes       TEXT DEFAULT '',
+    api_id      INTEGER
 );
 CREATE TABLE IF NOT EXISTS matches (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -121,6 +124,11 @@ class FootballDatabase(SportDatabase):
     def __init__(self, path=None, sport_id: str = "football"):
         self.SPORT_ID = sport_id
         super().__init__(path)
+
+    def migrate(self) -> None:
+        self.add_column_if_missing("teams", "api_id", "INTEGER")
+        self.add_column_if_missing("players", "api_id", "INTEGER")
+        self.add_column_if_missing("players", "weight_kg", "INTEGER")
 
     # -- ficheiros de imagem (logótipos, fotos) ---------------------------------------------
     def store_image(self, source: str, kind: str, name: str) -> str:

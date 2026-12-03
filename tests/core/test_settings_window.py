@@ -46,7 +46,7 @@ def test_settings_dialog_tabs_and_save(window):
     w.open_sport("tennis")
     dlg = SettingsDialog(w.settings, w, shortcuts_text=w._shortcuts_text(), tab="Sobre")
     tabs = [dlg.forms.pages.tabText(i) for i in range(dlg.forms.pages.count())]
-    assert tabs == ["Geral", "Rede", "Áudio", "Entrada de vídeo", "Saídas", "Multiview", "Desempenho", "Atalhos", "Atualizações",
+    assert tabs == ["Geral", "Rede", "Áudio", "Entrada de vídeo", "Saídas", "Multiview", "Desempenho", "Dados desportivos", "Atalhos", "Atualizações",
                     "Novidades", "Sobre"]
     assert dlg.forms.pages.tabText(dlg.forms.pages.currentIndex()) == "Sobre"
     dlg.forms.updates.setChecked(False)
@@ -55,3 +55,16 @@ def test_settings_dialog_tabs_and_save(window):
     w._apply_settings(dlg.result_settings)
     assert w.settings.check_updates is False and w.engine.settings is w.settings
     assert w.workspace is not None          # o desporto continua aberto
+
+
+def test_sports_data_page_saves_key(window):
+    from broadsport.ui.settings_dialog import SettingsDialog
+
+    w, _ = window
+    dlg = SettingsDialog(w.settings, w, tab="Dados desportivos")
+    assert dlg.forms.pages.tabText(dlg.forms.pages.currentIndex()) == "Dados desportivos"
+    dlg.api_key.setText("  abc123  ")
+    dlg.api_season.setValue(2025)
+    dlg._save()
+    assert dlg.result_settings.sports_data.api_key == "abc123"
+    assert dlg.result_settings.sports_data.season == 2025

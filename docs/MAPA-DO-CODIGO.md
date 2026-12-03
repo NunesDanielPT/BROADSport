@@ -118,6 +118,7 @@ Desporto: Futebol (regras IFAB, como na UEFA e na Liga Portugal).
 | Ficheiro | Para que serve |
 |---|---|
 | `database.py` | Base de dados do futebol: competições, equipas, jogadores e jogos. |
+| `apifootball.py` | Cliente da **API-Football** (chave em Definições ▸ Dados desportivos): procurar equipas, plantel, fichas, treinador; `import_team()` cria/atualiza a equipa e o plantel (os que saíram ficam `active=0`). |
 | `samples.py` | Equipas de EXEMPLO (inventadas) com logótipos gerados — para experimentar o programa sem dados. |
 
 ## `broadsport/sports/football/engine/`
@@ -146,6 +147,7 @@ Motor do futebol: regras (rules.py), relógio (clock.py, external.py) e o jogo (
 | `live_view.py` | Futebol — modo LIVE: relógio, eventos por equipa/jogador e os grafismos. |
 | `match_setup.py` | Preparação de UM jogo de futebol: equipas, onzes e esquemas, competição, árbitros, comentadores, |
 | `prep_view.py` | Futebol — modo PREPARAÇÃO: lista de jogos + separadores Jogo · Equipas · Grafismos · Testes. |
+| `api_import.py` | Janela "Importar equipa…" e "Atualizar plantel" (numa thread, com relatório no fim). |
 | `teams_tab.py` | Preparação ▸ Equipas: criar equipas (logótipo, cores, treinador) e os jogadores de cada uma. |
 | `workspace.py` | Ecrã do futebol: PREPARAÇÃO (prep_view.py) e LIVE (live_view.py), como no ténis. |
 
