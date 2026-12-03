@@ -115,7 +115,8 @@ class MainWindow(QMainWindow):
 
         m = mb.addMenu("A&juda")
         a = QAction("Tutorial", self)
-        a.triggered.connect(self.show_tutorial)
+        a.setShortcut(QKeySequence("F1"))
+        a.triggered.connect(lambda: self.open_help())
         m.addAction(a)
         a = QAction("Procurar atualizações", self)
         a.triggered.connect(lambda: self.check_updates(manual=True))
@@ -138,6 +139,19 @@ class MainWindow(QMainWindow):
         if old is not None:
             self.stack.removeWidget(old)
             old.deleteLater()
+
+    def open_help(self, start: str = ""):
+        """Ajuda ▸ Tutorial (F1): janela à parte, o ecrã atual (e o jogo) continuam."""
+        from .tutorial import TutorialDialog
+
+        dlg = getattr(self, "_help", None)
+        if dlg is None:
+            dlg = self._help = TutorialDialog(self, start)
+        elif start:
+            dlg.browser.open_topic(start)
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
 
     def show_tutorial(self):
         page = TutorialPage()

@@ -1,75 +1,142 @@
-"""Tutorial de primeira utilização.
+"""Tutorial (Ajuda ▸ Tutorial e primeira utilização).
 
-Por agora está vazio (estrutura pronta). Para acrescentar passos, edite a lista
-STEPS: cada passo tem título, texto e (opcional) caminho de uma imagem.
+À esquerda as categorias (Início, Ténis ▸ Preparar, Base de dados, Testes, Tracking, Grafismo…,
+Operação…), à direita a página com texto e imagens. O conteúdo está em broadsport/help/
+(content/*.md e img/*.png) — edita-se sem mexer em código.
 """
 
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QDialog, QHBoxLayout, QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
+                               QWidget)
+
+from broadsport import help as helpdocs
 
 from .widgets import button, label
 
-# (título, texto, imagem opcional em assets/tutorial/...)
-STEPS: list[tuple[str, str, str | None]] = [
-    # ("Bem-vindo ao BROADSport", "Neste tutorial vai aprender a ...", None),
-]
+HTML_STYLE = """
+h1 { font-size: 26px; margin-bottom: 6px; }
+h2 { font-size: 19px; margin-top: 18px; color: #D4FF3A; }
+h3 { font-size: 16px; margin-top: 16px; }
+p, li { font-size: 14px; line-height: 150%; }
+code { background: #1F2734; }
+table { border-collapse: collapse; }
+th, td { padding: 4px 10px; border: 1px solid #2A3342; }
+"""
+
+
+class HelpBrowser(QWidget):
+    """Árvore de tópicos + página. Usado na janela de Ajuda e no ecrã de primeira utilização."""
+
+    def __init__(self, start: str = ""):
+        super().__init__()
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        self.tree = QTreeWidget()
+        self.tree.setObjectName("HelpNav")
+        self.tree.setHeaderHidden(True)
+        self.tree.setFixedWidth(290)
+        self.tree.setIndentation(14)
+        self.view = QTextBrowser()
+        self.view.setObjectName("HelpView")
+        self.view.setOpenExternalLinks(True)
+        self.view.setSearchPaths([str(helpdocs.help_dir())])
+        self.view.document().setDefaultStyleSheet(HTML_STYLE)
+        self.view.document().setDocumentMargin(28)
+        lay.addWidget(self.tree)
+        lay.addWidget(self.view, 1)
+        first = None
+        for cat, items in helpdocs.TOPICS:
+            top = QTreeWidgetItem([cat])
+            f = top.font(0)
+            f.setBold(True)
+            top.setFont(0, f)
+            top.setFlags(top.flags() & ~Qt.ItemFlag.ItemIsSelectable)
+            self.tree.addTopLevelItem(top)
+            first = self._add(top, items, first, start)
+            top.setExpanded(True)
+        self.tree.currentItemChanged.connect(self._show)
+        if first is not None:
+            self.tree.setCurrentItem(first)
+
+    def _add(self, parent, items, first, start):
+        for title, target in items:
+            it = QTreeWidgetItem([title])
+            parent.addChild(it)
+            if isinstance(target, list):
+                it.setFlags(it.flags() & ~Qt.ItemFlag.ItemIsSelectable)
+                first = self._add(it, target, first, start)
+                it.setExpanded(True)
+            else:
+                it.setData(0, Qt.ItemDataRole.UserRole, target)
+                if first is None or target == start:
+                    first = it
+        return first
+
+    def _show(self, item, _prev=None):
+        name = item.data(0, Qt.ItemDataRole.UserRole) if item else None
+        if name:
+            self.view.setMarkdown(helpdocs.read(name))
+            self.view.verticalScrollBar().setValue(0)
+
+    def open_topic(self, name: str) -> None:
+        it = self._find(self.tree.invisibleRootItem(), name)
+        if it is not None:
+            self.tree.setCurrentItem(it)
+
+    def _find(self, parent, name):
+        for i in range(parent.childCount()):
+            c = parent.child(i)
+            if c.data(0, Qt.ItemDataRole.UserRole) == name:
+                return c
+            found = self._find(c, name)
+            if found is not None:
+                return found
+        return None
+
+
+class TutorialDialog(QDialog):
+    """Ajuda ▸ Tutorial (não bloqueia: pode ficar aberto ao lado enquanto se trabalha)."""
+
+    def __init__(self, parent=None, start: str = ""):
+        super().__init__(parent)
+        self.setWindowTitle("Tutorial — BROADSport")
+        self.setMinimumSize(980, 620)
+        self.resize(1320, 860)
+        self.setSizeGripEnabled(True)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 10)
+        self.browser = HelpBrowser(start)
+        lay.addWidget(self.browser, 1)
+        row = QHBoxLayout()
+        row.setContentsMargins(16, 0, 16, 0)
+        row.addStretch()
+        row.addWidget(button("Fechar", self.close, "Primary"))
+        lay.addLayout(row)
 
 
 class TutorialPage(QWidget):
+    """Primeira utilização: o mesmo tutorial, com "Continuar" para a configuração do hardware."""
+
     finished = Signal()
 
     def __init__(self):
         super().__init__()
         self.setObjectName("Page")
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(60, 40, 60, 40)
-        lay.addWidget(label("Como usar o BROADSport", "H1"))
-        self.stack = QStackedWidget()
-        if not STEPS:
-            empty = QWidget()
-            el = QVBoxLayout(empty)
-            el.addStretch()
-            msg = label("O tutorial ainda está a ser preparado.\nPode continuar para configurar o software.",
-                        "Muted", wrap=True)
-            msg.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            el.addWidget(msg)
-            el.addStretch()
-            self.stack.addWidget(empty)
-        for title, body, img in STEPS:
-            page = QWidget()
-            pl = QVBoxLayout(page)
-            pl.addWidget(label(title, "H2"))
-            if img:
-                pic = label("")
-                pic.setPixmap(QPixmap(img).scaledToWidth(900, Qt.TransformationMode.SmoothTransformation))
-                pl.addWidget(pic)
-            pl.addWidget(label(body, wrap=True))
-            pl.addStretch()
-            self.stack.addWidget(page)
-        lay.addWidget(self.stack, 1)
+        lay.setContentsMargins(0, 0, 0, 14)
+        head = QHBoxLayout()
+        head.setContentsMargins(24, 16, 24, 8)
+        col = QVBoxLayout()
+        col.addWidget(label("Como usar o BROADSport", "H1"))
+        col.addWidget(label("Leia o que precisar — o tutorial fica sempre em Ajuda ▸ Tutorial.", "Muted"))
+        head.addLayout(col, 1)
+        lay.addLayout(head)
+        lay.addWidget(HelpBrowser(), 1)
         nav = QHBoxLayout()
-        self.back = button("◀ Anterior", lambda: self._go(-1))
-        self.next = button("Seguinte ▶", lambda: self._go(1), "Primary")
-        skip = button("Saltar tutorial", self.finished.emit)
-        nav.addWidget(skip)
+        nav.setContentsMargins(24, 0, 24, 0)
         nav.addStretch()
-        nav.addWidget(self.back)
-        nav.addWidget(self.next)
+        nav.addWidget(button("Continuar para a configuração ▶", self.finished.emit, "Primary"))
         lay.addLayout(nav)
-        self._update()
-
-    def _go(self, delta: int):
-        i = self.stack.currentIndex() + delta
-        if i >= self.stack.count():
-            self.finished.emit()
-            return
-        self.stack.setCurrentIndex(max(0, i))
-        self._update()
-
-    def _update(self):
-        last = self.stack.currentIndex() == self.stack.count() - 1
-        self.next.setText("Começar ▶" if last else "Seguinte ▶")
-        self.back.setEnabled(self.stack.currentIndex() > 0)

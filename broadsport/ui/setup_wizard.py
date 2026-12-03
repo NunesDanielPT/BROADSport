@@ -46,6 +46,7 @@ class OutputEditor(QGroupBox):
         super().__init__(f"Saída {index + 1}")
         self.cfg = cfg
         f = QFormLayout(self)
+        self.form = f
         self.enabled = QCheckBox("Ativa")
         self.enabled.setChecked(cfg.enabled)
         f.addRow(self.enabled)
@@ -87,10 +88,10 @@ class OutputEditor(QGroupBox):
             self.mode.addItem(t, d)
         i = self.mode.findData(cur)
         self.mode.setCurrentIndex(max(0, i))
-        for w in (self.ndi_name, self.res, self.fps):
-            w.setEnabled(ndi)
+        for w in (self.ndi_name, self.res, self.fps):      # só mostra o que interessa a este tipo
+            self.form.setRowVisible(w, ndi)
         for w in (self.device, self.dl_mode):
-            w.setEnabled(not ndi)
+            self.form.setRowVisible(w, not ndi)
 
     def result(self) -> VideoOutputSettings:
         w, h = self.res.currentData()

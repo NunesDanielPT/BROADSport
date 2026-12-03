@@ -40,13 +40,13 @@ def img(id_, src, x, y, w, h, delay=0.25, keep=True, effect="fade"):
 
 
 # ---------------------------------------------------------------------------
-MAGENTA = [[0, "#FF5A0066"], [0.05, "#FFA000B4"], [0.5, "#FFB800CC"], [0.95, "#FFA000B4"], [1, "#FF5A0066"]]
+BOX_GRADIENT = [[0, "#FF0B1F3A"], [0.12, "#FF16355F"], [0.88, "#FF16355F"], [1, "#FF0B1F3A"]]
 
 
 def name_box(id_, x, y, w, h, delay=0.2):
-    ly = box(id_, x, y, w, h, fill="#FFA000B4", radius=4, a_in=_anim("wipe_center_x", delay, 0.4))
-    ly.gradient, ly.grad_start, ly.grad_end = [list(g) for g in MAGENTA], [0.0, 0.5], [1.0, 0.5]
-    ly.stroke, ly.stroke_width = "#FFE080F0", 2
+    """Caixa de nome (cores neutras do tema por defeito — mude no editor: Preenchimento / Gradiente)."""
+    ly = box(id_, x, y, w, h, fill="#FF16355F", radius=4, a_in=_anim("wipe_center_x", delay, 0.4))
+    ly.gradient, ly.grad_start, ly.grad_end = [list(g) for g in BOX_GRADIENT], [0.0, 0.5], [1.0, 0.5]
     return ly
 
 
@@ -57,13 +57,15 @@ def pvp():
         txt("TORNEIO", "{event.sem_logo}", 660, 500, 600, 140, size=90, weight=900, align="center", delay=0.0,
             fallback=""),
         name_box("CAIXA_A", 497, 797, 408, 83, delay=0.25),
+        box("TRACO_A", 497, 876, 408, 4, fill=ACCENT, radius=0, a_in=_anim("wipe_center_x", 0.35, 0.3)),
         txt("NOME_A", "{player_a.name}", 507, 803, 388, 44, size=32, align="center", upper=False,
             fallback="Jogador A", delay=0.45),
         txt("PAIS_A", "{player_a.country_name}", 497, 845, 408, 28, size=21, align="center", upper=False,
             fallback="", delay=0.5),
-        box("CAIXA_VS", 929, 814, 77, 55, fill="#FFF4F4F4", radius=3, a_in=_anim("pop", 0.35, 0.35, "out_back")),
-        txt("VS", "VS", 929, 814, 77, 55, size=32, weight=900, color="#FF111111", align="center", delay=0.4),
+        box("CAIXA_VS", 929, 814, 77, 55, fill=ACCENT, radius=3, a_in=_anim("pop", 0.35, 0.35, "out_back")),
+        txt("VS", "VS", 929, 814, 77, 55, size=32, weight=900, color="#FF0B1F3A", align="center", delay=0.4),
         name_box("CAIXA_B", 1032, 797, 408, 83, delay=0.25),
+        box("TRACO_B", 1032, 876, 408, 4, fill=ACCENT, radius=0, a_in=_anim("wipe_center_x", 0.35, 0.3)),
         txt("NOME_B", "{player_b.name}", 1042, 803, 388, 44, size=32, align="center", upper=False,
             fallback="Jogador B", delay=0.45),
         txt("PAIS_B", "{player_b.country_name}", 1032, 845, 408, 28, size=21, align="center", upper=False,
@@ -72,11 +74,11 @@ def pvp():
 
 
 def player_card():
-    """Ficha do jogador: caixa preta, barra amarela, 2 logótipos em cima, linhas rótulo/valor e rodapé."""
-    Y, W_ = "#FFFFE600", "#FFFFFFFF"
-    lay = [box("FUNDO", 87, 215, 527, 645, fill="#F20A0A0A", radius=0, a_in=_anim("wipe_up", 0, 0.45)),
+    """Ficha do jogador: caixa, barra de destaque, 2 lugares para logótipos, linhas rótulo/valor e rodapé."""
+    Y, W_ = ACCENT, "#FFFFFFFF"
+    lay = [box("FUNDO", 87, 215, 527, 645, fill=PANEL, radius=0, a_in=_anim("wipe_up", 0, 0.45)),
            box("BARRA", 87, 215, 22, 645, fill=Y, radius=0, a_in=_anim("wipe_down", 0.1, 0.4)),
-           img("LOGO_ESQ", "", 130, 230, 140, 60, delay=0.3),          # escolha a imagem no editor (ex.: ATP)
+           img("LOGO_ESQ", "", 130, 230, 140, 60, delay=0.3),          # vazio: escolha uma imagem no editor
            img("LOGO", "{event.logo}", 510, 228, 90, 64, delay=0.3),
            txt("NOME", "{player.name}", 120, 300, 480, 60, size=38, align="center", upper=False,
                fallback="Jogador", delay=0.3),
@@ -84,7 +86,7 @@ def player_card():
     rows = [("PAIS", "PAÍS", "{player.country_name}"), ("IDADE", "IDADE", "{player.age}"),
             ("NASCIDO_EM", "NASCIDO EM", "{player.birth_year}"), ("ALTURA", "ALTURA", "{player.height_cm}cm"),
             ("PESO", "PESO", "{player.weight_kg}kg"), None,
-            ("RANKING", "RANKING ATP", "{player.ranking}"), ("PROF_DESDE", "PROFISSIONAL DESDE", "{player.turned_pro}"),
+            ("RANKING", "RANKING", "{player.ranking}"), ("PROF_DESDE", "PROFISSIONAL DESDE", "{player.turned_pro}"),
             ("TREINADOR", "TREINADOR", "{player.coach}")]
     y, d = 392, 0.4
     for row in rows:

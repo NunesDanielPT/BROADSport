@@ -13,7 +13,9 @@ datas = [
     (str(ROOT / "models" / "YOLOX-LICENSE.txt"), "models"),
     (str(ROOT / "broadsport" / "locales"), "broadsport/locales"),
     (str(ROOT / "packaging" / "icon.png"), "assets"),
-    (str(ROOT / "CHANGELOG.md"), "."),          # separador "Novidades" nas Definições
+    (str(ROOT / "CHANGELOG.md"), "."),
+    (str(ROOT / "broadsport" / "help" / "content"), "broadsport/help/content"),   # Ajuda ▸ Tutorial
+    (str(ROOT / "broadsport" / "help" / "img"), "broadsport/help/img"),          # separador "Novidades" nas Definições
 ]
 
 import sys

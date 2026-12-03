@@ -1,5 +1,12 @@
 # BROADSport — novidades
 
+## 0.1.15
+
+- **Tutorial completo** em Ajuda ▸ Tutorial (F1), por categorias: Início (bem-vindo, definições e hardware) e Ténis (preparar jogos, base de dados, testes, tracking, grafismo com exemplos em imagem, operação no Live, correções e LOGS, recuperação); também na primeira utilização
+- **Definições** com menu lateral (sem setas), janela que se pode aumentar, páginas com títulos; nas Saídas só aparecem os campos do tipo escolhido
+- Grafismos de origem **neutros**: cores do tema, sem marcas nem logótipos (o Player vs Player e a Ficha do jogador deixaram de ter cores próprias); os originais ficam sempre disponíveis e podem ser editados ou substituídos
+- Barras de scroll mais discretas em todo o programa
+
 ## 0.1.14
 
 - Botão **LOGS** no Live: tudo o que se fez no jogo (pontos, faltas no 1.º serviço, TAKE/CLEAR de grafismo), do mais recente para o mais antigo

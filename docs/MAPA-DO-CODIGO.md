@@ -27,6 +27,13 @@ Núcleo comum a todo o programa: definições, pastas, base de dados genérica, 
 | `sports.py` | Registo de desportos. |
 | `updates.py` | Atualizações a partir das Releases do GitHub. |
 
+## `broadsport/help/`
+
+Ajuda ▸ Tutorial: conteúdo em Markdown (content/*.md) e imagens (img/*.png).
+
+| Ficheiro | Para que serve |
+|---|---|
+
 ## `broadsport/overlays/`
 
 Grafismo: sistema de overlays (base.py), desenho (draw.py), temas (theme.py) e templates personalizados (templates/).
@@ -218,12 +225,12 @@ Interface comum: janela principal, configuração, menu, multiview, editor de gr
 | `main_window.py` | Janela principal: tutorial ▸ configuração ▸ menu de desportos ▸ ecrã do desporto. |
 | `multiview.py` | Multiview nos ecrãs secundários (saídas HDMI da placa gráfica). |
 | `production_panel.py` | Painel "Produção": árbitro, comentadores, identificação do veículo e drone (TAKE/CLEAR). |
-| `settings_dialog.py` | Janela "Definições" (Ctrl+,) — separadores, como no MapSim. |
+| `settings_dialog.py` | Janela "Definições" (Ctrl+,) — menu lateral com as secções, como no MapSim. |
 | `setup_wizard.py` | Assistente da configuração inicial (os mesmos formulários aparecem como separadores em settings_dialog.py). |
 | `style.py` | Aspeto da interface (tema escuro). Mude as cores aqui. |
 | `template_editor.py` | Editor de grafismos personalizados (tipo GT Title Designer do vMix). |
 | `tests_page.py` | Aba "Testes": barras + identificação do veículo + tom de 1 kHz ("mil ciclos") para a continuidade. |
-| `tutorial.py` | Tutorial de primeira utilização. |
+| `tutorial.py` | Tutorial (Ajuda ▸ Tutorial e primeira utilização). |
 | `update_dialog.py` | Janela de atualização: novidades, download com progresso e instalação. |
 | `widgets.py` | Peças de interface partilhadas por todos os ecrãs. |
 

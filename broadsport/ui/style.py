@@ -41,6 +41,22 @@ QTableWidget, QListWidget, QTreeWidget {{ background: #0E1218; border: 1px solid
     alternate-background-color: #141A23; }}
 QHeaderView::section {{ background: {PANEL_2}; border: none; padding: 6px; color: {MUTED}; }}
 QScrollArea {{ border: none; background: transparent; }}
+QListWidget#SettingsNav, QTreeWidget#HelpNav {{ background: {PANEL}; border: none; border-right: 1px solid #232B38;
+    padding: 14px 8px; font-size: 14px; outline: 0; }}
+QListWidget#SettingsNav::item, QTreeWidget#HelpNav::item {{ padding: 9px 12px; border-radius: 6px; margin: 1px 0; }}
+QListWidget#SettingsNav::item:selected, QTreeWidget#HelpNav::item:selected {{ background: {PANEL_2}; color: {ACCENT}; }}
+QListWidget#SettingsNav::item:hover:!selected, QTreeWidget#HelpNav::item:hover:!selected {{ background: #1F2734; }}
+QStackedWidget#SettingsBody {{ background: {BG}; }}
+QTreeWidget#HelpNav {{ show-decoration-selected: 0; }}
+QTreeWidget#HelpNav::branch {{ background: transparent; }}
+QTreeWidget#HelpNav::branch:selected {{ background: transparent; }}
+QScrollBar:vertical {{ background: transparent; width: 12px; margin: 2px; }}
+QScrollBar:horizontal {{ background: transparent; height: 12px; margin: 2px; }}
+QScrollBar::handle:vertical, QScrollBar::handle:horizontal {{ background: #2E3848; border-radius: 4px; min-height: 30px; min-width: 30px; }}
+QScrollBar::handle:hover {{ background: #3D4A5E; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
+QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+QTextBrowser#NewsView, QTextBrowser#HelpView {{ background: {BG}; border: none; }}
 QScrollArea > QWidget > QWidget {{ background: transparent; }}
 QStatusBar {{ background: #0B0E13; color: {MUTED}; }}
 QMenuBar {{ background: #0B0E13; }} QMenuBar::item:selected {{ background: {PANEL_2}; }}

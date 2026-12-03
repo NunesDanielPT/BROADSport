@@ -296,18 +296,20 @@ class MatchupCard(Overlay):
             cy += rh
 
 
-def _magenta_box(p: QPainter, r: QRectF, s: float) -> None:
-    """Caixa com gradiente (escura nas pontas, viva ao meio) e contorno claro — estilo do P vs P."""
+def _name_box(p: QPainter, r: QRectF, s: float, t) -> None:
+    """Caixa de nome do P vs P: cores do tema (mais escura nas pontas) e um traço de destaque em baixo."""
     from PySide6.QtGui import QBrush, QLinearGradient
 
     g = QLinearGradient(r.topLeft(), r.topRight())
-    for pos, col in ((0, "#5A0066"), (0.05, "#A000B4"), (0.5, "#B800CC"), (0.95, "#A000B4"), (1, "#5A0066")):
-        g.setColorAt(pos, QColor(col))
+    dark, light = t.color("primary"), t.color("primary_light")
+    for pos, col in ((0, dark), (0.12, light), (0.88, light), (1, dark)):
+        g.setColorAt(pos, col)
     p.save()
-    p.setPen(QPen(QColor("#E080F0"), max(1.0, 2 * s)))
+    p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(QBrush(g))
     p.drawRoundedRect(r, 4 * s, 4 * s)
     p.restore()
+    panel(p, QRectF(r.left(), r.bottom() - 4 * s, r.width(), 4 * s), t.color("accent"))
 
 
 class PlayerVsPlayer(Overlay):
@@ -327,12 +329,12 @@ class PlayerVsPlayer(Overlay):
         if not draw_logo(p, logo_r, d.get("logo")):
             title = (d.get("tournament") or "").upper()
             if title:
-                text(p, logo_r, title, fit_font(t, title, logo_r.width(), 90 * s, W.Black), QColor("#FFFFFF"), ALIGN_C)
-        white = QColor("#FFFFFF")
+                text(p, logo_r, title, fit_font(t, title, logo_r.width(), 90 * s, W.Black), t.color("text"), ALIGN_C)
+        white = t.color("text")
         for side, x in ((0, 497), (1, 1032)):
             pl = d.get("player_a" if side == 0 else "player_b") or {}
             r = QRectF(x * s, 797 * s, 408 * s, 83 * s)
-            _magenta_box(p, r, s)
+            _name_box(p, r, s, t)
             name = f"{pl.get('first_name', '')} {pl.get('last_name', '')}".strip() or ("Jogador A", "Jogador B")[side]
             nat = country_name(pl.get("country_code"), pl.get("nationality")) or pl.get("country_code") or ""
             text(p, QRectF(r.left() + 10 * s, r.top() + 6 * s, r.width() - 20 * s, 44 * s), name,
@@ -340,12 +342,12 @@ class PlayerVsPlayer(Overlay):
             text(p, QRectF(r.left(), r.top() + 48 * s, r.width(), 28 * s), nat, t.font(21 * s, W.Bold), white,
                  ALIGN_C)
         vs = QRectF(929 * s, 814 * s, 77 * s, 55 * s)
-        panel(p, vs, QColor("#F4F4F4"), 3 * s)
-        text(p, vs, "VS", t.font(32 * s, W.Black), QColor("#111111"), ALIGN_C)
+        panel(p, vs, t.color("accent"), 3 * s)
+        text(p, vs, "VS", t.font(32 * s, W.Black), t.color("accent_text"), ALIGN_C)
 
 
 class PlayerCard(Overlay):
-    """Ficha do jogador (estilo "player stats"): caixa preta com barra amarela, nome ao centro e linhas
+    """Ficha do jogador: caixa com barra de destaque (cores do tema), nome ao centro e linhas
     PAÍS / IDADE / NASCIDO EM / ALTURA / PESO / RANKING ATP / PROFISSIONAL DESDE / TREINADOR.
     Versão editável (logótipos, rodapé, cores...): Preparação ▸ Grafismos ▸ Editar."""
 
@@ -361,9 +363,9 @@ class PlayerCard(Overlay):
         if self.data.get("pos") == "right":        # espelhar: a ficha passa para o lado direito
             p.translate((1920 - 2 * 87 - 527) * s, 0)
         pl = self.data.get("player") or {}
-        yellow, white = QColor("#FFE600"), QColor("#FFFFFF")
+        yellow, white = t.color("accent"), t.color("text")       # "yellow" = cor de destaque do tema
         r = QRectF(87 * s, 215 * s, 527 * s, 645 * s)
-        panel(p, r, QColor(10, 10, 10, 242))
+        panel(p, r, t.color("panel"))
         panel(p, QRectF(r.left(), r.top(), 22 * s, r.height()), yellow)
         draw_logo(p, QRectF(510 * s, 228 * s, 90 * s, 64 * s), self.data.get("logo"))
         name = f"{pl.get('first_name', '')} {pl.get('last_name', '')}".strip() or "Jogador"
@@ -374,7 +376,7 @@ class PlayerCard(Overlay):
                 ("IDADE", age_from(pl.get("birth_date"))), ("NASCIDO EM", (pl.get("birth_date") or "")[:4]),
                 ("ALTURA", pl.get("height_cm") and f"{int(pl['height_cm'])}cm"),
                 ("PESO", pl.get("weight_kg") and f"{int(pl['weight_kg'])}kg"), None,
-                ("RANKING ATP", pl.get("ranking")), ("PROFISSIONAL DESDE", pl.get("turned_pro")),
+                ("RANKING", pl.get("ranking")), ("PROFISSIONAL DESDE", pl.get("turned_pro")),
                 ("TREINADOR", pl.get("coach"))]
         y = 392 * s
         for row in rows:
