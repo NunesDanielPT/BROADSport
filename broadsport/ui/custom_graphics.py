@@ -153,13 +153,11 @@ class CustomGraphicsPanel(QGroupBox):
                 ov._data_version += 1
 
     def open_editor(self):
-        from .template_editor import TemplateEditor
+        from .template_editor import open_overlay_creator
 
         self.update_context()
-        dlg = TemplateEditor(self, sport=self.sport, theme_name=self.engine.settings.theme,
-                             context=self.get_context())
-        dlg.exec()
-        self.reload()
+        open_overlay_creator(self, sport=self.sport, theme_name=self.engine.settings.theme,
+                             context=self.get_context(), on_close=self.reload)
 
     def refresh_button(self):
         self.take_btn.refresh()

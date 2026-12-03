@@ -257,7 +257,7 @@ Tracking de jogadores: medidas do campo e calibração (court.py), deteção (de
 
 ## `broadsport/ui/`
 
-Interface comum: janela principal, configuração, menu, multiview, editor de grafismos, atualizações.
+Interface comum: janela principal, configuração, menu, multiview, OVERLAYCREATOR (editor de grafismos), atualizações.
 
 | Ficheiro | Para que serve |
 |---|---|
@@ -301,3 +301,11 @@ Vídeo: tipos comuns (base.py), NDI, DeckLink, fontes de teste e o motor que lig
 | `packaging/` | Criar o .exe (PyInstaller) e o instalador (Inno Setup) |
 | `docs/` | Documentação |
 | `.github/workflows/` | Testes e publicação automática das versões |
+
+## OVERLAYCREATOR
+
+| Ficheiro | Para que serve |
+|---|---|
+| `broadsport/ui/template_editor.py` | A janela OVERLAYCREATOR (escolha do desporto, grafismos, camadas, propriedades, testar animação); `open_overlay_creator()` abre-a sem bloquear o programa. |
+| `broadsport/ui/data_picker.py` | "Ligar a dados…": lista de dados do desporto por grupos, com exemplos e pesquisa. |
+| `broadsport/overlays/templates/catalog.py` | O catálogo de dados de cada desporto (chave, rótulo, exemplo, texto/imagem). Um dado novo vai para o contexto do desporto E para aqui. |

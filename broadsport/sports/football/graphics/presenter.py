@@ -120,6 +120,10 @@ def football_context(pres: FootballPresenter, m: FootballMatch, data: dict | Non
            "event": {"competition": c["competition"], "round": c["round"], "stadium": c["stadium"],
                      "logo": c["competition_logo"], "date": c["date"]},
            "scorers": {"home": " · ".join(m.scorers(HOME)), "away": " · ".join(m.scorers(AWAY))}}
+    s = pres.setup or {}
+    ctx["arbitragem"] = {k: s.get(k, "") for k in ("referee", "assistant1", "assistant2", "fourth", "var", "avar")}
+    ctx["producao"] = {"arbitro": s.get("referee", ""), "comentador1": s.get("commentator1", ""),
+                       "comentador2": s.get("commentator2", "")}
     for k in ("player", "team", "out", "inn"):
         if isinstance(data.get(k), dict):
             ctx[k] = data[k]

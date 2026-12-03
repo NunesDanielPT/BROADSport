@@ -1,5 +1,16 @@
 # BROADSport — novidades
 
+## 0.1.27
+
+- **OVERLAYCREATOR** — o editor de grafismos foi refeito com base no GT Title do vMix (fase A):
+  - abre numa **janela própria** (minimizar, maximizar, usar o resto do PC; o programa não fica bloqueado)
+  - ao abrir pergunta **o desporto** e só mostra os grafismos dele — nunca se misturam; grafismos antigos "para todos" podem ser trazidos para um desporto
+  - **Importar imagens (PNG/JPG)**: uma ou várias imagens, cada uma vira uma camada (além de PSD e GTZIP)
+  - **🔗 Ligar a dados…** em cada texto e imagem: a lista de dados do desporto (no futebol: equipas A e B, resultado, relógio, competição, jogador do botão, substituição, estatísticas, arbitragem, produção; no ténis: jogadores A/B, resultado, torneio, estatísticas, H2H), com exemplos e pesquisa
+  - os valores de teste já são exemplos do desporto e a tabela mostra o que é cada dado
+  - tutorial novo: Início ▸ OVERLAYCREATOR
+- Próximas fases: linha de tempo com keyframes por camada e Play/Pausa (B), exportar/importar grafismos (C)
+
 ## 0.1.26
 
 - **Animações fluidas na saída**: cada frame é desenhado com a hora do frame (avança sempre exatamente 1/fps, mesmo que um frame demore mais), e a saída NDI passa a ser cadenciada pelo próprio NDI — no OBS/vMix as entradas e saídas dos grafismos deixam de dar saltos

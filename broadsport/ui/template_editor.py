@@ -1,6 +1,11 @@
-"""Editor de grafismos personalizados (tipo GT Title Designer do vMix).
+"""OVERLAYCREATOR — o editor de grafismos (com base no GT Title do vMix).
 
-- Importar PSD (cada layer do Photoshop vira uma camada) ou criar do zero.
+Janela própria (minimiza, maximiza, deixa usar o resto do PC). Ao abrir escolhe-se o desporto
+e só aparecem os grafismos desse desporto. O editor é o mesmo para todos os desportos;
+o que muda é a lista de dados em "Ligar a dados…" (overlays/templates/catalog.py).
+
+- Importar PSD (cada layer do Photoshop vira uma camada), GTZIP do vMix, imagens soltas
+  (PNG/JPG, uma camada por imagem) ou criar do zero.
 - Camadas de texto, imagem e retângulo; arrastar no ecrã para mover.
 - Animação de entrada/saída por camada (efeito, atraso, duração, curva).
 - Campos {…} ligados aos dados do desporto, com valores de teste para o preview.
@@ -111,20 +116,50 @@ class Canvas(QLabel):
             self.moved.emit()
 
 
-class TemplateEditor(QDialog):
-    def __init__(self, parent=None, sport: str = "any", theme_name: str = "default", context: dict | None = None,
-                 select: str | None = None):
-        super().__init__(parent)
-        self.setWindowTitle("Editor de grafismos")
-        self.resize(1500, 900)
-        self.sport = sport
-        self.context = context or {}
+class OverlayCreator(QDialog):
+    closed = Signal()
+
+    def __init__(self, parent=None, sport: str | None = None, theme_name: str = "default",
+                 context: dict | None = None, select: str | None = None):
+        # sem "pai": é uma janela à parte, com o seu botão na barra de tarefas
+        super().__init__(None)
+        self._owner = parent
+        self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.WindowMinMaxButtonsHint
+                            | Qt.WindowType.WindowCloseButtonHint)
+        self.setWindowTitle("OVERLAYCREATOR")
+        self.setObjectName("OverlayCreator")
+        self.resize(1600, 940)
+        self.sport = sport if sport and sport != "any" else ""
+        self.base_context = context or {}
+        self.context = {}
         self.tpl: Template | None = None
         self.overlay: TemplateOverlay | None = None
         self._loading = False
         self.dirty = False
+        self.templates: list[Template] = []
+        self._select_first = select
 
-        root = QHBoxLayout(self)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(10, 8, 10, 8)
+        head = QHBoxLayout()
+        title = label("OVERLAYCREATOR", "H1")
+        head.addWidget(title)
+        self.sport_lbl = label("", "H2")
+        head.addWidget(self.sport_lbl)
+        head.addStretch()
+        self.change_btn = button("Mudar de desporto", self._choose_page)
+        head.addWidget(self.change_btn)
+        outer.addLayout(head)
+        from PySide6.QtWidgets import QStackedWidget
+
+        self.stack = QStackedWidget()
+        outer.addWidget(self.stack, 1)
+        self.stack.addWidget(self._build_chooser())
+        body = QWidget()
+        self.stack.addWidget(body)
+
+        root = QHBoxLayout(body)
+        root.setContentsMargins(0, 0, 0, 0)
         split = QSplitter(Qt.Orientation.Horizontal)
         root.addWidget(split)
 
@@ -136,9 +171,13 @@ class TemplateEditor(QDialog):
         self.tpl_list.currentRowChanged.connect(self._open_index)
         ll.addWidget(self.tpl_list, 1)
         for text, fn in (("+ Novo", self._new), ("Importar PSD…", self._import_psd),
-                         ("Importar GTZIP (vMix)…", self._import_gtzip), ("Duplicar", self._duplicate),
+                         ("Importar GTZIP (vMix)…", self._import_gtzip),
+                         ("Importar imagens (PNG/JPG)…", self._import_images), ("Duplicar", self._duplicate),
                          ("Abrir pasta", self._open_folder), ("Apagar", self._delete)):
             ll.addWidget(button(text, fn, "Danger" if text == "Apagar" else None))
+        self.legacy_btn = button("", self._adopt_legacy)
+        self.legacy_btn.setToolTip("Grafismos de versões antigas, guardados para \"todos os desportos\"")
+        ll.addWidget(self.legacy_btn)
         split.addWidget(left)
 
         # --- ecrã
@@ -161,10 +200,10 @@ class TemplateEditor(QDialog):
         self.time_lbl = label("", "Muted")
         tl.addWidget(self.time_lbl)
         ml.addLayout(tl)
-        g = QGroupBox("Campos {…} — valores de teste (no ar vêm do desporto ou do operador)")
+        g = QGroupBox("Dados ligados — valores de teste (no ar vêm do jogo ou do operador)")
         gl = QVBoxLayout(g)
-        self.fields_tbl = QTableWidget(0, 2)
-        self.fields_tbl.setHorizontalHeaderLabels(["Campo", "Valor de teste"])
+        self.fields_tbl = QTableWidget(0, 3)
+        self.fields_tbl.setHorizontalHeaderLabels(["Campo", "O que é", "Valor de teste"])
         self.fields_tbl.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.fields_tbl.itemChanged.connect(self._field_changed)
         self.fields_tbl.setMaximumHeight(170)
@@ -177,13 +216,6 @@ class TemplateEditor(QDialog):
         rl = QVBoxLayout(right)
         top = QFormLayout()
         self.f_name = QLineEdit()
-        self.f_sport = QComboBox()
-        from broadsport.core.sports import all_sports
-
-        self.f_sport.addItem("Todos os desportos", "any")
-        for sp in all_sports():
-            if sp.info.ready:
-                self.f_sport.addItem(sp.info.name, sp.info.id)
         self.f_auto = QDoubleSpinBox()
         self.f_auto.setRange(0, 600)
         self.f_auto.setSuffix(" s (0 = fica no ar)")
@@ -191,12 +223,10 @@ class TemplateEditor(QDialog):
         self.f_group.addItems(["", "lower", "center", "top"])
         self.f_group.setEditable(True)
         top.addRow("Nome", self.f_name)
-        top.addRow("Desporto", self.f_sport)
         top.addRow("Sai sozinho após", self.f_auto)
         top.addRow("Grupo (substitui)", self.f_group)
         for wdg in (self.f_name,):
             wdg.editingFinished.connect(self._meta_changed)
-        self.f_sport.currentIndexChanged.connect(self._meta_changed)
         self.f_auto.valueChanged.connect(self._meta_changed)
         self.f_group.currentTextChanged.connect(self._meta_changed)
         rl.addLayout(top)
@@ -231,16 +261,86 @@ class TemplateEditor(QDialog):
 
         self._anim_timer = QTimer(self)
         self._anim_timer.timeout.connect(self._anim_step)
-        self._reload_list(select)
+        if self.sport:
+            self.open_sport(self.sport, select)
+        else:
+            self._choose_page()
+
+    # -- desporto -----------------------------------------------------------------------
+    def _build_chooser(self) -> QWidget:
+        from PySide6.QtWidgets import QGridLayout
+
+        from broadsport.core.sports import all_sports, discover_sports
+
+        if not all_sports():
+            discover_sports()
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.addStretch()
+        lay.addWidget(label("Para que desporto é o grafismo?", "H1"), 0, Qt.AlignmentFlag.AlignHCenter)
+        lay.addWidget(label("Só aparecem os grafismos desse desporto, e os dados para ligar são os dele.",
+                            "Muted"), 0, Qt.AlignmentFlag.AlignHCenter)
+        grid = QGridLayout()
+        sports = [sp for sp in all_sports() if sp.info.ready]
+        for i, sp in enumerate(sports):
+            b = button(f"{sp.info.icon}  {sp.info.name}", lambda _=False, sid=sp.info.id: self.open_sport(sid),
+                       "Big")
+            b.setMinimumSize(260, 90)
+            grid.addWidget(b, i // 3, i % 3)
+        box = QHBoxLayout()
+        box.addStretch()
+        box.addLayout(grid)
+        box.addStretch()
+        lay.addSpacing(18)
+        lay.addLayout(box)
+        lay.addStretch()
+        return w
+
+    def _choose_page(self):
+        if self.dirty and self.tpl and QMessageBox.question(self, "Guardar", f"Guardar '{self.tpl.name}'?") == \
+                QMessageBox.StandardButton.Yes:
+            self._save(reload=False)
+        self.dirty = False
+        self.stack.setCurrentIndex(0)
+        self.sport_lbl.setText("")
+        self.change_btn.setVisible(False)
+
+    def open_sport(self, sport: str, select: str | None = None):
+        from broadsport.core.sports import get_sport
+        from broadsport.overlays.templates.catalog import examples
+
+        self.sport = sport
+        sp = get_sport(sport)
+        name = sp.info.name if sp else sport
+        self.sport_lbl.setText(f"·  {name}")
+        self.setWindowTitle(f"OVERLAYCREATOR — {name}")
+        self.change_btn.setVisible(True)
+        # valores de teste: os exemplos do desporto, por cima os dados reais do jogo aberto (se houver)
+        self.context = {**examples(sport), **{k: v for k, v in self.base_context.items() if v not in ("", None)}}
+        self.tpl, self.overlay = None, None
+        self.canvas.tpl = self.canvas.overlay = None
+        self.stack.setCurrentIndex(1)
+        self._reload_list(select or self._select_first)
 
     # -- lista ------------------------------------------------------------------------
     def _reload_list(self, select: str | None = None):
-        self.templates = list_templates()
+        every = list_templates()
+        self.templates = [t for t in every if t.sport == self.sport]     # sem misturar desportos
+        legacy = [t for t in every if t.sport in ("any", "")]
+        self.legacy_btn.setText(f"Trazer {len(legacy)} grafismo(s) antigo(s) sem desporto…")
+        self.legacy_btn.setVisible(bool(legacy))
         self.tpl_list.blockSignals(True)
         self.tpl_list.clear()
         for t in self.templates:
-            self.tpl_list.addItem(f"{t.name}   [{t.sport}]")
+            self.tpl_list.addItem(t.name)
         self.tpl_list.blockSignals(False)
+        if not self.templates:
+            self.tpl, self.overlay = None, None
+            self.canvas.tpl = self.canvas.overlay = None
+            self.canvas.redraw()
+            self.layers.clear()
+            self._build_props(None)
+            self.fields_tbl.setRowCount(0)
         idx = next((i for i, t in enumerate(self.templates) if t.name == select), 0 if self.templates else -1)
         if idx >= 0:
             self.tpl_list.setCurrentRow(idx)
@@ -259,7 +359,6 @@ class TemplateEditor(QDialog):
         self.dirty = False
         self._loading = True
         self.f_name.setText(self.tpl.name)
-        self.f_sport.setCurrentIndex(max(0, self.f_sport.findData(self.tpl.sport)))
         self.f_auto.setValue(self.tpl.auto_clear_s)
         self.f_group.setCurrentText(self.tpl.group)
         self._loading = False
@@ -332,10 +431,62 @@ class TemplateEditor(QDialog):
             self.tpl, self.dirty = None, False
             self._reload_list()
 
+    def _adopt_legacy(self):
+        """Grafismos antigos guardados para "todos": escolher quais passam a ser deste desporto."""
+        from PySide6.QtWidgets import QDialogButtonBox, QListWidgetItem
+
+        legacy = [t for t in list_templates() if t.sport in ("any", "")]
+        if not legacy:
+            return
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Grafismos antigos sem desporto")
+        lay = QVBoxLayout(dlg)
+        lay.addWidget(label(f"Escolha os que passam a ser de {self.sport_lbl.text().strip('· ')}:", "", wrap=True))
+        lst = QListWidget()
+        for t in legacy:
+            it = QListWidgetItem(t.name)
+            it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            it.setCheckState(Qt.CheckState.Unchecked)
+            lst.addItem(it)
+        lay.addWidget(lst)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(dlg.accept)
+        bb.rejected.connect(dlg.reject)
+        lay.addWidget(bb)
+        if not dlg.exec():
+            return
+        for i, t in enumerate(legacy):
+            if lst.item(i).checkState() == Qt.CheckState.Checked:
+                t.sport = self.sport
+                t.save()
+        self._reload_list()
+
+    def _import_images(self):
+        """Uma ou várias imagens (ex.: as camadas exportadas do Photoshop em PNG) -> um grafismo novo."""
+        paths, _ = QFileDialog.getOpenFileNames(self, "Importar imagens", "", "Imagens (*.png *.jpg *.jpeg *.webp)")
+        if not paths:
+            return
+        name, ok = QInputDialog.getText(self, "Importar imagens", "Nome do grafismo:", text=Path(paths[0]).stem)
+        if not ok or not name.strip():
+            return
+        t = Template(name=name.strip(), sport=self.sport, source="images")
+        folder = t.save()
+        (folder / "camadas").mkdir(exist_ok=True)
+        for i, src in enumerate(sorted(paths)):
+            dst = folder / "camadas" / Path(src).name
+            dst.write_bytes(Path(src).read_bytes())
+            img = QImage(str(dst))
+            w, h = (img.width(), img.height()) if not img.isNull() else (400, 300)
+            # imagem do tamanho do ecrã fica no canto; as pequenas ficam ao centro
+            x, y = (0, 0) if (w, h) == (t.width, t.height) else ((t.width - w) / 2, (t.height - h) / 2)
+            t.layers.append(Layer(Path(src).stem[:40] or f"imagem{i + 1}", "image", x, y, w, h,
+                                  src=f"camadas/{Path(src).name}"))
+        t.save()
+        self._reload_list(t.name)
+
     def _meta_changed(self, *_):
         if self._loading or not self.tpl:
             return
-        self.tpl.sport = self.f_sport.currentData()
         self.tpl.auto_clear_s = self.f_auto.value()
         self.tpl.group = self.f_group.currentText().strip()
         self.dirty = True
@@ -499,7 +650,11 @@ class TemplateEditor(QDialog):
         self.props.addRow("Opacidade", num("opacity", 0, 1, 2))
         self.props.addRow("Rotação (graus)", num("rotation", -360, 360, 1))
         if ly.type == "text":
-            self.props.addRow("Texto ou {campo}", line("text"))
+            trow = QHBoxLayout()
+            tline = line("text")
+            trow.addWidget(tline, 1)
+            trow.addWidget(button("🔗 Ligar a dados…", lambda: self._link_data(ly, tline), "Primary"))
+            self.props.addRow("Texto ou {campo}", trow)
             fb = QLineEdit(ly.fallback or "")
             fb.setPlaceholderText("mostrado quando o campo está vazio")
             fb.editingFinished.connect(lambda: (setattr(ly, "fallback", fb.text() or None), changed()))
@@ -516,7 +671,11 @@ class TemplateEditor(QDialog):
             self.props.addRow(check("uppercase", "MAIÚSCULAS"))
             self.props.addRow(check("fit", "Encolher para caber"))
         elif ly.type == "image":
-            self.props.addRow("Imagem ou {campo}", line("src"))
+            irow = QHBoxLayout()
+            iline = line("src")
+            irow.addWidget(iline, 1)
+            irow.addWidget(button("🔗 Ligar a dados…", lambda: self._link_data(ly, iline), "Primary"))
+            self.props.addRow("Imagem ou {campo}", irow)
             self.props.addRow(check("keep_aspect", "Manter proporção"))
         else:
             self.props.addRow("Forma", combo(["rect", "ellipse"], lambda: ly.shape, lambda v: setattr(ly, "shape", v)))
@@ -560,10 +719,36 @@ class TemplateEditor(QDialog):
         # a altura certa só se sabe depois de o Qt arrumar as linhas novas
         QTimer.singleShot(0, lambda: self._props_widget.setMinimumHeight(self.props.sizeHint().height() + 12))
 
-    # -- campos ------------------------------------------------------------------------
+    # -- dados ------------------------------------------------------------------------
+    def _link_data(self, ly: Layer, edit: QLineEdit):
+        from .data_picker import DataPicker
+
+        dlg = DataPicker(self, self.sport, image=ly.type == "image")
+        if not dlg.exec() or not dlg.key:
+            return
+        token = "{" + dlg.key + "}"
+        if ly.type == "image":
+            ly.src = token
+        else:
+            cur = ly.text or ""
+            # texto vazio, de exemplo ou só um campo: substitui; senão acrescenta no fim
+            if not cur.strip() or cur == "Texto ou {campo}" or (cur.startswith("{") and cur.endswith("}")
+                                                                and cur.count("{") == 1):
+                ly.text = token
+            else:
+                ly.text = f"{cur} {token}"
+        edit.setText(ly.text if ly.type == "text" else ly.src)
+        self.dirty = True
+        self.overlay._data_version += 1
+        self.canvas.redraw()
+        self._fill_fields()
+        self._fill_layers(self.tpl.layers.index(ly))
+
     def _fill_fields(self):
         if not self.tpl:
             return
+        from broadsport.overlays.templates.catalog import label_of
+
         self.fields_tbl.blockSignals(True)
         fields = self.tpl.fields()
         self.fields_tbl.setRowCount(len(fields))
@@ -571,11 +756,14 @@ class TemplateEditor(QDialog):
             it = QTableWidgetItem(f)
             it.setFlags(it.flags() & ~Qt.ItemFlag.ItemIsEditable)
             self.fields_tbl.setItem(r, 0, it)
-            self.fields_tbl.setItem(r, 1, QTableWidgetItem(str(self.overlay.context().get(f, ""))))
+            what = QTableWidgetItem(label_of(self.sport, f) or "— (escrito à mão / do operador)")
+            what.setFlags(what.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            self.fields_tbl.setItem(r, 1, what)
+            self.fields_tbl.setItem(r, 2, QTableWidgetItem(str(self.overlay.context().get(f, ""))))
         self.fields_tbl.blockSignals(False)
 
     def _field_changed(self, item):
-        if item.column() == 1 and self.overlay:
+        if item.column() == 2 and self.overlay:
             key = self.fields_tbl.item(item.row(), 0).text()
             self.overlay.set_manual(key, item.text())
             self.canvas.redraw()
@@ -629,4 +817,37 @@ class TemplateEditor(QDialog):
         if self.dirty and self.tpl and QMessageBox.question(self, "Guardar", f"Guardar '{self.tpl.name}'?") == \
                 QMessageBox.StandardButton.Yes:
             self._save(reload=False)
+        self._anim_timer.stop()
         super().closeEvent(ev)
+        self.closed.emit()
+
+
+TemplateEditor = OverlayCreator        # nome antigo (código e testes que ainda o usam)
+
+_open: OverlayCreator | None = None
+
+
+def open_overlay_creator(parent=None, sport: str | None = None, theme_name: str = "default",
+                         context: dict | None = None, select: str | None = None, on_close=None) -> OverlayCreator:
+    """Abre o OVERLAYCREATOR como janela à parte (não bloqueia o programa). Se já estiver aberto,
+    traz-o para a frente (e muda para o desporto pedido)."""
+    global _open
+    import shiboken6
+
+    if _open is not None and shiboken6.isValid(_open) and _open.isVisible():
+        w = _open
+        if sport and sport != "any" and sport != w.sport:
+            w.base_context = context or {}
+            w._choose_page()
+            w.open_sport(sport, select)
+        w.showNormal()
+        w.raise_()
+        w.activateWindow()
+    else:
+        w = OverlayCreator(parent, sport=sport, theme_name=theme_name, context=context, select=select)
+        w.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        _open = w
+        w.show()
+    if on_close:
+        w.closed.connect(on_close)
+    return w

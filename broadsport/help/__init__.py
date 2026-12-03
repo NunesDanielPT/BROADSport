@@ -24,6 +24,7 @@ TOPICS: list[tuple[str, list]] = [
         ("Primeiros passos", "03-primeiros-passos.md"),
         ("Definições em detalhe", "04-definicoes.md"),
         ("Cuidados a ter", "05-cuidados.md"),
+        ("OVERLAYCREATOR (criar grafismos)", "06-overlaycreator.md"),
     ]),
     ("Ténis", [
         ("Visão geral: Preparação e Live", "10-tenis-visao.md"),

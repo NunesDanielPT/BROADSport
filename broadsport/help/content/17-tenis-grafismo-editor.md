@@ -1,16 +1,18 @@
-# Grafismo — o editor
+# Grafismo — o OVERLAYCREATOR
 
-**Grafismo ▸ Editor** (`Ctrl+G`) ou **Abrir editor de grafismos…** na Preparação. Abre com os dados do
-jogo selecionado, por isso vê logo os nomes, bandeiras, fotos e logótipo verdadeiros.
+**Grafismo ▸ OVERLAYCREATOR** (`Ctrl+G`) ou **Abrir o OVERLAYCREATOR…** na Preparação. Abre numa janela
+própria, já no ténis e com os dados do jogo selecionado (nomes, bandeiras, fotos e logótipo verdadeiros).
+O guia completo (escolher o desporto, importar imagens, **Ligar a dados…**) está em
+Início ▸ OVERLAYCREATOR.
 
 ![Editor](img/editor.png)
 
 ## As partes do editor
-- **Esquerda — Grafismos**: *+ Novo*, *Importar PSD…*, *Importar GTZIP (vMix)…*, *Duplicar*, *Abrir pasta*, *Apagar*.
+- **Esquerda — Grafismos**: *+ Novo*, *Importar PSD…*, *Importar GTZIP (vMix)…*, *Importar imagens (PNG/JPG)…*, *Duplicar*, *Abrir pasta*, *Apagar*.
 - **Centro — ecrã**: clique numa camada para a escolher e arraste para a mover.
   **▶ Testar animação** e a **linha de tempo** mostram as entradas e saídas.
 - **Campos {…}**: valores de teste para os campos que não vêm do jogo.
-- **Direita — propriedades**: nome, desporto, *sai sozinho após* (segundos), *grupo* (grafismos do mesmo
+- **Direita — propriedades**: nome, *sai sozinho após* (segundos), *grupo* (grafismos do mesmo
   grupo substituem-se), lista de **camadas** (a de baixo fica por cima) e as propriedades da camada.
 
 ## Camadas

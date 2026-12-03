@@ -110,7 +110,7 @@ class MainWindow(QMainWindow):
         m.addAction(a)
 
         m = mb.addMenu("&Grafismo")
-        a = QAction("Editor de grafismos (templates / PSD)...", self)
+        a = QAction("OVERLAYCREATOR (criar e editar grafismos)...", self)
         a.setShortcut(QKeySequence("Ctrl+G"))
         a.triggered.connect(self._open_template_editor)
         m.addAction(a)
@@ -335,9 +335,9 @@ class MainWindow(QMainWindow):
         if custom is not None:
             custom.open_editor()
             return
-        from .template_editor import TemplateEditor
+        from .template_editor import open_overlay_creator
 
-        TemplateEditor(self, theme_name=self.settings.theme).exec()
+        open_overlay_creator(self, theme_name=self.settings.theme)
 
     def check_updates(self, manual: bool = False):
         from broadsport.core import updates
@@ -388,7 +388,7 @@ class MainWindow(QMainWindow):
                                      else "Multiview: posição real no ecrã", 4000)
 
     def _shortcuts_text(self) -> str:
-        text = "Esc — tirar todo o grafismo do ar\nCtrl+H — menu de desportos\nCtrl+G — editor de grafismos\n" \
+        text = "Esc — tirar todo o grafismo do ar\nCtrl+H — menu de desportos\nCtrl+G — OVERLAYCREATOR (editor de grafismos)\n" \
                "Ctrl+, — definições\nCtrl+M — multiview\n" \
                "Ctrl+Shift+M — multiview: ampliar os grafismos para ler (só no multiview)\n" \
                "Ctrl+Shift+1…9, 0 = 10 — multiview: esse quadro em ecrã inteiro (2 números seguidos = 11, 12…; " \

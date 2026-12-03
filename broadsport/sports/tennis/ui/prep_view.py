@@ -359,7 +359,7 @@ class PrepView(QWidget):
         gl.addWidget(self.override_msg)
         lay.addWidget(g)
         row = QHBoxLayout()
-        row.addWidget(button("Abrir editor de grafismos…", self.open_editor, "Primary"))
+        row.addWidget(button("Abrir o OVERLAYCREATOR…", self.open_editor, "Primary"))
         row.addWidget(label("abre com os dados do jogo selecionado (nomes, fotos, bandeiras, logótipo)", "Muted"))
         row.addStretch()
         lay.addLayout(row)
@@ -526,12 +526,14 @@ class PrepView(QWidget):
         return template_context(pres, TennisMatch(fmt, s["first_server"], s["a_near"]), side)
 
     def open_editor(self, select: str | None = None):
-        from broadsport.ui.template_editor import TemplateEditor
+        from broadsport.ui.template_editor import open_overlay_creator
 
-        TemplateEditor(self, sport=self.sport_id, theme_name=self.engine.settings.theme,
-                       context=self.preview_context(), select=select or None).exec()
-        self._fill_overrides()          # pode ter importado / criado grafismos novos
-        self.overrides_changed.emit()
+        def done():
+            self._fill_overrides()          # pode ter importado / criado grafismos novos
+            self.overrides_changed.emit()
+
+        open_overlay_creator(self, sport=self.sport_id, theme_name=self.engine.settings.theme,
+                             context=self.preview_context(), select=select or None, on_close=done)
 
     def _tab_changed(self, i: int):
         if self.tabs.widget(i) is self.db_tab:

@@ -288,7 +288,7 @@ class FootballPrepView(QWidget):
         grid.setColumnStretch(1, 1)
         lay.addWidget(g)
         row = QHBoxLayout()
-        row.addWidget(button("Abrir editor de grafismos…", self.open_editor, "Primary"))
+        row.addWidget(button("Abrir o OVERLAYCREATOR…", self.open_editor, "Primary"))
         row.addStretch()
         lay.addLayout(row)
         lay.addStretch()
@@ -327,11 +327,14 @@ class FootballPrepView(QWidget):
         self.overrides_changed.emit()
 
     def open_editor(self, select: str | None = None):
-        from broadsport.ui.template_editor import TemplateEditor
+        from broadsport.ui.template_editor import open_overlay_creator
 
-        TemplateEditor(self, sport=self.sport_id, theme_name=self.engine.settings.theme, select=select).exec()
-        self._fill_overrides()
-        self.overrides_changed.emit()
+        def done():
+            self._fill_overrides()          # pode ter criado / importado grafismos novos
+            self.overrides_changed.emit()
+
+        open_overlay_creator(self, sport=self.sport_id, theme_name=self.engine.settings.theme, select=select,
+                             on_close=done)
 
     def _tab_changed(self, i: int):
         if self.tabs.tabText(i) == "Grafismos":

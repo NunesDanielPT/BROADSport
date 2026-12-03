@@ -484,7 +484,7 @@ class LiveView(QWidget):
             a.setChecked(t.name == current)
             a.triggered.connect(lambda _=False, n=t.name: self._assign(oid, n))
         menu.addSeparator()
-        menu.addAction("Editor de grafismos…", self.custom.open_editor)
+        menu.addAction("OVERLAYCREATOR…", self.custom.open_editor)
         menu.exec(btn.mapToGlobal(btn.rect().bottomLeft()))
 
     def _assign(self, oid: str, name: str):

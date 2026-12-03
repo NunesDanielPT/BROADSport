@@ -57,7 +57,7 @@ broadsport/
     home.py              cartões dos desportos
     widgets.py           peças comuns (preview, botões TAKE, tarefas em segundo plano)
     custom_graphics.py   painel dos grafismos personalizados (escolha, campos, TAKE)
-    template_editor.py   editor de grafismos (importar PSD/GTZIP, camadas, animações)
+    template_editor.py   OVERLAYCREATOR (editor de grafismos) (importar PSD/GTZIP, camadas, animações)
     multiview.py         multiview nos ecrãs secundários
     update_dialog.py     atualização dentro da app
     style.py             cores da interface

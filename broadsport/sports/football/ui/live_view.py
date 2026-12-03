@@ -657,7 +657,10 @@ class FootballLiveView(QWidget):
 
     # -- grafismos do utilizador nos botões -------------------------------------------------------------
     def _ctx(self, data: dict) -> dict:
-        return football_context(self.pres, self.match, data)
+        ctx = football_context(self.pres, self.match, data)
+        if self.engine.settings.production.obvan:
+            ctx["producao.obvan"] = self.engine.settings.production.obvan
+        return ctx
 
     def apply_overrides(self):
         self.overrides = apply_overrides(self.mgr, self.sport_id, self.engine.settings.graphics_overrides,
