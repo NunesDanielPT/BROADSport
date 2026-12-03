@@ -95,6 +95,9 @@ class BroadcastEngine:
         self._stop = threading.Event()
         self.frame_listeners: list[Callable[[VideoFrame], None]] = []
         self._straight_cache: tuple[np.ndarray, np.ndarray] | None = None
+        self._last_out = None
+        self._thread = None
+        self.dropped = 0
         self._split_cache: tuple[np.ndarray, tuple[np.ndarray, np.ndarray]] | None = None
         # sinal de teste (barras + 1 kHz): quando ativo substitui o grafismo em TODAS as saídas
         self.test_signal = None            # SignalSettings ou None
@@ -119,9 +122,13 @@ class BroadcastEngine:
             self.status["entrada"] = f"erro: {exc}"
             self.input = None
         self.outputs = []
+        has_decklink = any(o.kind == VIDEO_DECKLINK for o in self.settings.outputs)
+        clocked = False
         for o in self.settings.outputs:
             try:
                 out = build_output(o)
+                if out is not None and hasattr(out, "clock") and not has_decklink and not clocked:
+                    out.clock = clocked = True       # o NDI marca o ritmo (ver _output_loop)
                 if out:
                     out.open()
                     self.outputs.append((o, out))
@@ -214,15 +221,20 @@ class BroadcastEngine:
                 log.exception("áudio local")
 
     def _output_loop(self) -> None:
+        """Um frame por período. As animações usam a HORA DO FRAME (não a hora a que se desenhou):
+        cada frame avança exatamente 1/fps, mesmo que um demore mais a desenhar — fica fluido."""
         period = self.fps_den / self.fps_num
+        paced_by_ndi = any(getattr(out, "clock", False) for _c, out in self.outputs)
         nxt = time.monotonic()
         count, t0 = 0, time.monotonic()
+        self.dropped = 0
         while not self._stop.is_set():
             try:
                 if self.test_signal is not None:
                     self._send_test()
                     raise _Skip
-                fill, bbox = self.overlays.render()
+                fill, bbox = self.overlays.render(nxt)
+                self._last_out = (fill, bbox)
                 for cfg, out in self.outputs:
                     if cfg.mode in (OUT_FILL, OUT_KEY):
                         split = self._split(fill)
@@ -244,16 +256,26 @@ class BroadcastEngine:
                 self.output_fps = count / (now - t0)
                 count, t0 = 0, now
             nxt += period
-            delay = nxt - time.monotonic()
+            now = time.monotonic()
+            if paced_by_ndi:
+                # o envio NDI já esperou pela hora do frame; só acertar se nos afastarmos do relógio
+                if abs(nxt - now) > 0.25:
+                    nxt = now
+                continue
+            delay = nxt - now
             if delay < -0.5:  # atrasou muito (PC ocupado): recomeçar o relógio
-                nxt = time.monotonic()
+                self.dropped += int(-delay / period)
+                nxt = now
             time.sleep(max(0.0, delay))
 
     def program_frame(self, fill: np.ndarray | None = None, bbox=None) -> np.ndarray:
         if self.test_signal is not None:     # o preview mostra o que está a sair
             return self._test_picture()
         if fill is None:
-            fill, bbox = self.overlays.render()
+            last = self._last_out if self._thread is not None and self._thread.is_alive() else None
+            # o preview mostra o último frame da saída: desenhar outra vez aqui, com outra hora,
+            # estragava a cache e obrigava a saída a desenhar tudo de novo a meio das animações
+            fill, bbox = last if last is not None else self.overlays.render()
         src = self.latest_input()
         if src is None:
             bg = np.zeros((self.height, self.width, 4), np.uint8)

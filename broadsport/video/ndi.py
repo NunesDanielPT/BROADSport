@@ -189,15 +189,18 @@ class NdiOutput(VideoOutput):
 
     name = "ndi"
 
-    def __init__(self, ndi_name: str, fps_num: int = 25, fps_den: int = 1):
+    def __init__(self, ndi_name: str, fps_num: int = 25, fps_den: int = 1, clock: bool = False):
         self.ndi_name = ndi_name
+        # clock=True: o próprio NDI segura cada envio até à hora certa do frame — imagens a intervalos
+        # certinhos (animações fluidas no OBS/vMix). Só numa saída, senão cada uma esperava pela sua vez.
+        self.clock = clock
         self.fps_num, self.fps_den = fps_num, fps_den
         self._send = None
         self._keep = None
 
     def open(self) -> None:
         lib = load()
-        cfg = NDIlib_send_create_t(self.ndi_name.encode("utf-8"), None, False, False)
+        cfg = NDIlib_send_create_t(self.ndi_name.encode("utf-8"), None, bool(self.clock), False)
         self._send = lib.NDIlib_send_create(C.byref(cfg))
         if not self._send:
             raise RuntimeError("Não foi possível criar a saída NDI.")

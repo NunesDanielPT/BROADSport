@@ -1,5 +1,11 @@
 # BROADSport — novidades
 
+## 0.1.26
+
+- **Animações fluidas na saída**: cada frame é desenhado com a hora do frame (avança sempre exatamente 1/fps, mesmo que um frame demore mais), e a saída NDI passa a ser cadenciada pelo próprio NDI — no OBS/vMix as entradas e saídas dos grafismos deixam de dar saltos
+- O preview reaproveita o frame que foi para a saída em vez de desenhar outro (antes os dois "lutavam" pela cache e a saída tinha de redesenhar tudo a meio das animações)
+- Alfa do NDI calculado pelo Qt em C++ (~13x mais rápido) e caixa do grafismo calculada pelo OpenCV — um frame de animação de ecrã inteiro passou de ~40 ms para ~9 ms
+
 ## 0.1.25
 
 - **Multiview: um quadro em ecrã inteiro** — os quadros estão numerados; **Ctrl+Shift+1…9** mostra esse quadro em grande, **Ctrl+Shift+0** é o 10, dois algarismos seguidos dão 11, 12…; **Ctrl+Shift+←/→** anterior/seguinte; o mesmo número outra vez ou Ctrl+Shift+Backspace volta à grelha. Junta-se com o Ctrl+Shift+M (ampliado para ler). O ar não muda
