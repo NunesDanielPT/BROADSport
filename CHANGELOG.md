@@ -1,5 +1,15 @@
 # BROADSport — novidades
 
+## 0.1.19
+
+- **Futebol refeito de raiz** (Leis do Jogo IFAB, como na UEFA e na Liga Portugal), com Preparação e Live como o ténis
+- **Base de dados**: equipas (nome curto do marcador, cores, logótipo, treinador e foto, estádio), jogadores (número, nome na camisola, posição, nacionalidade, nascimento, altura, pé, foto, capitão) e competições com logótipo; equipas de exemplo inventadas
+- **Preparação do jogo**: competição, jornada, estádio, data, regras (Campeonato, UEFA fase de liga, UEFA eliminatória e Taças com prolongamento e penáltis, Particular, Formação), equipas, **esquema tático** e **onze + suplentes** (onze automático pelas posições), equipa de arbitragem (árbitro, assistentes, 4.º árbitro, VAR, AVAR), comentadores, patrocinadores
+- **Live**: relógio manual ou **ligado a um sistema externo** (UDP/TCP), compensação com placa, posse de bola; lances por jogador (golo, penálti, autogolo, cartões, faltas, cantos, foras de jogo, remates, defesas), substituições com limites e paragens, 2.º amarelo = vermelho, penáltis de desempate; LOGS para apagar e repor
+- **Grafismos em dois estilos — Detalhado e Simples**: marcador, apresentação do jogo, onze com o campo e o esquema (número e nome por baixo de cada jogador), jogador, treinador, cartão, falta, substituição, golo, equipa de arbitragem, patrocinadores, compensação, replay, VAR, resultado com marcadores, estatísticas e penáltis; podem ser trocados por grafismos seus
+- Relatório PDF do jogo, recuperação depois de falha (o relógio continua certo) e tutorial do futebol com imagens
+- No multiview, o quadro da entrada com o grafismo chama-se agora **PREVIEW** (as saídas levam sempre só o grafismo: fill + key)
+
 ## 0.1.18
 
 - **Multiview só com o que se usa**: só aparecem (e só se podem escolher) os grafismos ligados a um botão do desporto aberto — templates soltos e grafismos sem botão ficam de fora; um grafismo que esteja no ar aparece sempre

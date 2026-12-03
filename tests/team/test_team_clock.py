@@ -1,6 +1,8 @@
 from broadsport.sports._shared.team.clock import GameClock, TeamMatch
-from broadsport.sports.football import RULES as FOOTBALL
+from broadsport.sports._shared.team.clock import TeamSportRules
 from broadsport.sports.futsal import RULES as FUTSAL
+
+FOOTBALL = TeamSportRules("Futebol", periods=2, period_minutes=45, extra_time_minutes=15)   # motor partilhado (futsal)
 
 
 def test_football_clock_second_half_and_stoppage():

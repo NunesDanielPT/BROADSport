@@ -244,9 +244,107 @@ def main() -> None:
     ed = TemplateEditor(None, sport="tennis", context=ws.prep.preview_context(), select=tpl.name)
     grab(ed, "editor.png", app, (1500, 900))
     ed.close()
+    ws.shutdown()
+    football_images(engine, app)
     print("Imagens em", OUT)
     for f in sorted(OUT.glob("*.png")):
         print(" ", f.name)
+
+
+def football_images(engine, app) -> None:
+    """Ecrãs e grafismos do futebol (equipas de exemplo, inventadas)."""
+    from broadsport.sports.football.engine.match import AWAY, HOME
+    from broadsport.sports.football.ui.workspace import FootballWorkspace
+
+    engine.overlays.overlays.clear()
+    ws = FootballWorkspace(engine)
+    ws.setObjectName("Page")
+    ws.prep.teams._examples()
+    teams = ws.db.teams()
+    ws.prep._new()
+    f = ws.prep.form
+    f.competition.setCurrentText("Liga Exemplo")
+    f.round.setCurrentText("Jornada 12")
+    f.date.setText("03/12/2026 20:15")
+    f.lineups[0].team.setCurrentIndex(f.lineups[0].team.findData(teams[0]["id"]))
+    f.lineups[1].team.setCurrentIndex(f.lineups[1].team.findData(teams[1]["id"]))
+    f.lineups[1].formation.setCurrentText("4-2-3-1")
+    f.lineups[1]._auto()
+    for k, v in (("referee", "Artur Soares"), ("assistant1", "Paulo Reis"), ("assistant2", "Vítor Costa"),
+                 ("fourth", "Hélder Malheiro"), ("var", "Tiago Martins")):
+        f.off[k].setText(v)
+    ws.prep._flush()
+    grab(ws, "fb-preparacao.png", app)
+    ws.prep.tabs.setCurrentIndex(1)
+    grab(ws, "fb-equipas.png", app)
+    ws.prep.tabs.setCurrentIndex(0)
+    ws.prep._go_live()
+    live = ws.live
+    m = live.match
+    live._toggle_clock()
+    m.clock.set_elapsed(60 * 23 + 12)
+    live.panels[HOME].players.setCurrentRow(9)
+    live.mark(HOME, "goal")
+    m.clock.set_elapsed(60 * 31)
+    live.panels[AWAY].players.setCurrentRow(4)
+    live.mark(AWAY, "yellow")
+    live.mark(AWAY, "foul")
+    ev = m.add("sub", AWAY, m.on_pitch(AWAY)[10], m.bench_available(AWAY)[2])
+    live.pres.push_event(m, ev)
+    for k in (HOME, AWAY, HOME, HOME):
+        m.add("corner", k)
+        m.add("shot_on" if k == HOME else "shot", k)
+    m.set_possession(HOME)
+    m.clock.set_elapsed(60 * 40)
+    m.set_possession(AWAY)
+    m.clock.set_elapsed(60 * 46 + 20)
+    m.set_possession(HOME)
+    live._after_change()
+    engine.overlays.take("scorebug")
+    time.sleep(0.4)
+    grab(ws, "fb-live.png", app)
+
+    bg = np.zeros((1080, 1920, 3), np.uint8)           # relvado (plano geral de futebol)
+    for k in range(12):
+        bg[k * 90:(k + 1) * 90] = (58, 128, 52) if k % 2 else (52, 116, 46)
+    cv2.line(bg, (0, 640), (1920, 520), (220, 230, 220), 4)
+    mgr = engine.overlays
+    mgr.clear_all()
+    time.sleep(0.5)
+
+    def shot(oids, name, before=None, style="detalhado"):
+        live.pres.style = style
+        live.pres.push_all(m)
+        if before:
+            before()
+        for oid in oids:
+            mgr.take(oid)
+        time.sleep(1.4)
+        arr, _ = mgr.render()
+        save(composite(arr, bg), name)
+        mgr.clear_all()
+        time.sleep(0.6)
+
+    shot(["match_intro"], "fb-gfx-apresentacao.png")
+    shot(["lineup"], "fb-gfx-onze.png", lambda: live.pres.push_lineup(m, AWAY))
+    shot(["lineup"], "fb-gfx-onze-simples.png", lambda: live.pres.push_lineup(m, HOME), "simples")
+    full = ws.db.get_player(m.lineups[HOME]["starting"][9]["id"])
+    shot(["player"], "fb-gfx-jogador.png", lambda: live.pres.push_player(m, HOME, m.lineups[HOME]["starting"][9],
+                                                                         full))
+    shot(["player"], "fb-gfx-jogador-simples.png",
+         lambda: live.pres.push_player(m, HOME, m.lineups[HOME]["starting"][9], full), "simples")
+    goal = next(e for e in m.events if e.kind == "goal")
+    card = next(e for e in m.events if e.kind == "yellow")
+    shot(["scorebug", "goal"], "fb-gfx-golo.png", lambda: live.pres.push_event(m, goal))
+    shot(["scorebug", "card"], "fb-gfx-cartao.png", lambda: live.pres.push_event(m, card))
+    shot(["substitution"], "fb-gfx-substituicao.png", lambda: live.pres.push_event(m, ev))
+    shot(["result"], "fb-gfx-resultado.png")
+    shot(["stats"], "fb-gfx-estatisticas.png")
+    shot(["officials"], "fb-gfx-arbitragem.png")
+    shot(["scorebug", "var"], "fb-gfx-var.png", lambda: mgr.get("var").update_data(check="Possível penálti"))
+    for k, ok in ((HOME, True), (AWAY, True), (HOME, True), (AWAY, False), (HOME, False)):
+        m.add("shootout_goal" if ok else "shootout_miss", k)
+    shot(["shootout"], "fb-gfx-penaltis.png")
     ws.shutdown()
 
 

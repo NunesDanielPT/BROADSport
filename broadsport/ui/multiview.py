@@ -1,7 +1,7 @@
 """Multiview nos ecrãs secundários (saídas HDMI da placa gráfica).
 
 Mostra numa grelha:
-  - PGM: o que está a sair (vídeo + grafismo no ar);
+  - PREVIEW: a entrada com o grafismo por cima, só para ver (as saídas levam SÓ o grafismo: fill + key);
   - ENTRADA: o vídeo limpo;
   - cada grafismo do desporto aberto como fica no ar, MESMO QUE NÃO ESTEJA —
     para o operador/realizador ver se os dados estão certos antes do TAKE.
@@ -81,13 +81,13 @@ class MultiviewWindow(QWidget):
             out = []
             for tid in items:
                 if tid == "pgm":
-                    out.append(("PGM", "pgm"))
+                    out.append(("PREVIEW", "pgm"))
                 elif tid == "input":
                     out.append(("ENTRADA", "input"))
                 elif tid in ovs:
                     out.append((ovs[tid].name, ovs[tid]))
-            return out or [("PGM", "pgm")]
-        out: list[tuple[str, object]] = [("PGM", "pgm")]
+            return out or [("PREVIEW", "pgm")]
+        out: list[tuple[str, object]] = [("PREVIEW", "pgm")]
         if self.cfg.show_input:
             out.append(("ENTRADA", "input"))
         out += [(o.name, o) for o in sorted(ovs.values(), key=lambda o: (-o.layer, o.name))]

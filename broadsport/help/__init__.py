@@ -38,8 +38,14 @@ TOPICS: list[tuple[str, list]] = [
         ("Correções e LOGS", "20-tenis-correcoes.md"),
         ("Se o programa for abaixo", "21-tenis-recuperacao.md"),
     ]),
+    ("Futebol", [
+        ("Equipas e preparação do jogo", "40-futebol-preparar.md"),
+        ("Operação no Live", "41-futebol-live.md"),
+        ("Grafismos (Detalhado e Simples)", "42-futebol-grafismos.md"),
+        ("Relógio externo", "43-futebol-relogio.md"),
+    ]),
     ("Outros desportos", [
-        ("Padel, futebol, futsal…", "30-outros.md"),
+        ("Padel, futsal…", "30-outros.md"),
     ]),
 ]
 

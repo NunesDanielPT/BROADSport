@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QDialog, QHBoxLayout, QListWidget, QListWidgetItem
 
 from .widgets import button, label
 
-FIXED = [("pgm", "PGM (o que está a sair)"), ("input", "ENTRADA (vídeo limpo)")]
+FIXED = [("pgm", "PREVIEW (entrada + grafismo, só para ver — na saída vai só fill + key)"), ("input", "ENTRADA (vídeo limpo)")]
 
 
 def available_tiles(engine) -> list[tuple[str, str]]:

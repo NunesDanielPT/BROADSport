@@ -107,10 +107,47 @@ Desporto: Ciclismo — ainda por fazer (aparece no menu como "Em breve").
 
 ## `broadsport/sports/football/`
 
-Desporto: Futebol. Usa o motor partilhado de equipa (broadsport/sports/_shared/team).
+Desporto: Futebol (regras IFAB, como na UEFA e na Liga Portugal).
 
 | Ficheiro | Para que serve |
 |---|---|
+| `report.py` | Relatório do jogo de futebol em PDF: resultado, marcadores, onzes, substituições, cartões, |
+
+## `broadsport/sports/football/data/`
+
+| Ficheiro | Para que serve |
+|---|---|
+| `database.py` | Base de dados do futebol: competições, equipas, jogadores e jogos. |
+| `samples.py` | Equipas de EXEMPLO (inventadas) com logótipos gerados — para experimentar o programa sem dados. |
+
+## `broadsport/sports/football/engine/`
+
+Motor do futebol: regras (rules.py), relógio (clock.py, external.py) e o jogo (match.py).
+
+| Ficheiro | Para que serve |
+|---|---|
+| `clock.py` | Relógio do jogo: manual (Iniciar / Parar / acertar) ou alimentado por um sistema externo. |
+| `external.py` | Relógio ligado a um sistema externo (placar do estádio, sistema de cronometragem, outro software). |
+| `match.py` | O jogo de futebol: equipas, onzes, eventos e tudo o que se calcula a partir deles. |
+| `rules.py` | Regras do futebol (Leis do Jogo IFAB, como na UEFA e na Liga Portugal). |
+
+## `broadsport/sports/football/graphics/`
+
+| Ficheiro | Para que serve |
+|---|---|
+| `formations.py` | Esquemas táticos: posição de cada um dos 11 no campo (para o grafismo do onze). |
+| `overlays.py` | Grafismos do futebol — cada um em dois estilos: DETALHADO e SIMPLES. |
+| `presenter.py` | Liga o jogo (engine) aos grafismos: põe os dados certos em cada overlay. |
+
+## `broadsport/sports/football/ui/`
+
+| Ficheiro | Para que serve |
+|---|---|
+| `live_view.py` | Futebol — modo LIVE: relógio, eventos por equipa/jogador e os grafismos. |
+| `match_setup.py` | Preparação de UM jogo de futebol: equipas, onzes e esquemas, competição, árbitros, comentadores, |
+| `prep_view.py` | Futebol — modo PREPARAÇÃO: lista de jogos + separadores Jogo · Equipas · Grafismos · Testes. |
+| `teams_tab.py` | Preparação ▸ Equipas: criar equipas (logótipo, cores, treinador) e os jogadores de cada uma. |
+| `workspace.py` | Ecrã do futebol: PREPARAÇÃO (prep_view.py) e LIVE (live_view.py), como no ténis. |
 
 ## `broadsport/sports/futsal/`
 
