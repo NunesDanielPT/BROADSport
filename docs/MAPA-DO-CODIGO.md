@@ -183,6 +183,7 @@ Interface do ténis: ecrã de trabalho, base de dados, fichas, ATP e calibraçã
 | `database_tab.py` | Separador "Base de dados" do ténis/padel: jogadores, encontros, exportar e importar. |
 | `dialogs.py` | Compatibilidade: as janelas do ténis estão cada uma no seu ficheiro. |
 | `live_view.py` | Modo LIVE (ténis/padel): só o que se usa durante o jogo. |
+| `logs_dialog.py` | Janela LOGS (Live): tudo o que se fez durante o jogo, do mais recente para o mais antigo. |
 | `match_setup.py` | Formulário de preparação de UM jogo (ténis/padel). |
 | `player_dialog.py` | Ficha do jogador: todos os campos, skills, foto e importação a partir da ATP. |
 | `player_picker.py` | Escolher um jogador: campo de nome com sugestões da base de dados, importação da ATP e ficha. |

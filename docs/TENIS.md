@@ -42,6 +42,8 @@ Só o que se usa durante o jogo:
 3. **Produção** (árbitro, comentadores, OBVAN, drone) — vem preenchido com os nomes do jogo.
 4. **✎ Corrigir marcador…** — marcou mal? Tirar/dar pontos ou jogos a cada jogador; no histórico, apagar
    um ponto, trocar quem ganhou ou mudar o tipo. Os acertos (“Correção”) não contam para as estatísticas.
+   **LOGS** — lista de tudo o que se fez (pontos, faltas, TAKE/CLEAR). *Apagar* risca o ponto ou a falta e
+   recalcula o marcador; *Repor* volta a pô-lo. Nada se perde (Ctrl+Z também vai para os LOGS).
 5. **Ficha do jogador** — escolher Jogador A/B e esquerda/direita antes (ou durante) o TAKE.
 6. *Terminar jogo e voltar à preparação* — tira o grafismo do ar e marca o jogo como terminado.
 

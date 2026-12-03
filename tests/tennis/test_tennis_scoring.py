@@ -196,7 +196,9 @@ def test_undo_restores_everything():
     snapshot = m.to_dict()
     m.add_point(A)
     m.undo()
-    assert m.to_dict()["records"] == snapshot["records"]
+    active = [r for r in m.to_dict()["records"] if not r["deleted"]]
+    assert active == snapshot["records"]
+    assert m.to_dict()["records"][-1]["deleted"]          # o ponto desfeito fica nos LOGS
     assert m.current_set.games == [5, 0]
     assert m.point_labels() == ("0", "15")
 
@@ -278,6 +280,24 @@ def test_operator_corrections():
     m.swap_record_winner(i)
     assert m.records[i].kind == "normal"
     h = m.history()
-    assert len(h) == len(m.records) and h[-1]["games"].startswith("3-0")
+    assert len(h) == len(m.active_indexes()) and h[-1]["games"].startswith("3-0")
     m.delete_record(i)
     assert m.point_labels() == ("0", "0")
+
+
+def test_logs_delete_and_restore_points_and_faults():
+    m = TennisMatch()
+    m.add_point(A, serve=2)        # houve falta no 1.º serviço
+    m.add_point(B)
+    m.add_point(A)
+    m.delete_record(1)
+    assert m.point_labels() == ("30", "0")
+    m.restore_record(1)
+    assert m.point_labels() == ("30", "15")
+    m.delete_fault(0)
+    assert m.records[0].serve == 1 and m.records[0].fault_deleted
+    m.restore_fault(0)
+    assert m.records[0].serve == 2
+    back = TennisMatch.from_dict(m.to_dict())
+    back.delete_record(2)
+    assert TennisMatch.from_dict(back.to_dict()).point_labels() == ("15", "15")

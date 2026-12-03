@@ -1,5 +1,11 @@
 # BROADSport — novidades
 
+## 0.1.14
+
+- Botão **LOGS** no Live: tudo o que se fez no jogo (pontos, faltas no 1.º serviço, TAKE/CLEAR de grafismo), do mais recente para o mais antigo
+- **Apagar e repor**: um ponto ou uma falta marcados por engano apagam-se nos LOGS e o marcador é recalculado; se apagar por engano, "Repor" volta a pô-lo no sítio
+- Desfazer (Ctrl+Z) e as correções também ficam nos LOGS e podem ser repostos; tudo fica gravado com o jogo
+
 ## 0.1.13
 
 - **Corrigir marcador** (Live): tirar ou dar pontos e jogos a cada jogador, e no histórico apagar um ponto, trocar quem o ganhou ou mudar o tipo; os acertos não entram nas estatísticas e servem também para começar um jogo a meio

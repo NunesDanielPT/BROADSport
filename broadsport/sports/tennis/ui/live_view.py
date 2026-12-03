@@ -58,6 +58,8 @@ class LiveView(QWidget):
         self.match = TennisMatch(next(iter(presets.values())))
         self.uid: str | None = None
         self.setup: dict = {}
+        self.ops: list[dict] = []          # TAKE/CLEAR de grafismo (aparecem nos LOGS)
+        self._prev_on: set = set()
         self.pending_fault = False
 
         self.cal = Calibration.load(sport_id)
@@ -135,6 +137,8 @@ class LiveView(QWidget):
                 self.apply_overrides()
         tracking = dict(row.get("tracking") or {})
         self.pres.started_at = tracking.pop("started_at", None)
+        self.ops = list(tracking.pop("ops", []) or [])
+        self._prev_on = set()
         self.tracker.reset()
         self.tracker.load_dict(tracking)
 
@@ -222,6 +226,9 @@ class LiveView(QWidget):
         row.addStretch()
         row.addWidget(button("Trocar servidor", self._swap_server, tooltip="Só antes do primeiro ponto"))
         row.addWidget(button("↶ Desfazer (Ctrl+Z)", self._undo))
+        logs = button("LOGS", self._logs, tooltip="Tudo o que se fez neste jogo: apagar e repor pontos e faltas")
+        logs.setMaximumWidth(80)
+        row.addWidget(logs)
         row.addWidget(button("✎ Corrigir marcador…", self._correct,
                              tooltip="Tirar/dar pontos ou jogos a cada jogador, apagar ou trocar um ponto do histórico"))
         lay.addLayout(row)
@@ -372,6 +379,11 @@ class LiveView(QWidget):
         if len([s for s in self.match.sets if s.winner is not None]) > sets_before:
             self.status_lbl.setText("FIM DO SET — 'Resultado' mostra o parcial")
 
+    def _logs(self):
+        from .logs_dialog import LogsDialog
+
+        LogsDialog(lambda: self.match, self.pres.names(), self.ops, self._after_change, self).exec()
+
     def _correct(self):
         from .correction_dialog import CorrectionDialog
 
@@ -385,7 +397,7 @@ class LiveView(QWidget):
         self._after_change()
 
     def _swap_server(self):
-        if self.match.records:
+        if self.match.has_points:
             QMessageBox.information(self, "Servidor", "Só é possível trocar antes do primeiro ponto.")
             return
         self.match.first_server = 1 - self.match.first_server
@@ -572,6 +584,7 @@ class LiveView(QWidget):
         finished = self.match.finished if finished is None else finished
         tracking = self.tracker.to_dict()
         tracking["started_at"] = self.pres.started_at
+        tracking["ops"] = self.ops[-500:]
         pa, pb = self.pres.players
         try:
             self.db.save_match(self.uid, self.match.to_dict(), player_a_id=pa.get("id"), player_b_id=pb.get("id"),
@@ -585,9 +598,22 @@ class LiveView(QWidget):
 
     def _overlays_changed(self):
         self._refresh_overlay_buttons()
+        # registo para os LOGS: o que entrou e saiu do ar
+        now_on = {oid for oid, ov in self.mgr.overlays.items() if ov.is_on}
+        prev = getattr(self, "_prev_on", set())
+        if self.uid:
+            for oid in sorted(now_on - prev):
+                self.ops.append({"t": time.time(), "text": f"TAKE  {self._ov_name(oid)}"})
+            for oid in sorted(prev - now_on):
+                self.ops.append({"t": time.time(), "text": f"CLEAR  {self._ov_name(oid)}"})
+        self._prev_on = now_on
         # só o que fica no ar (marcador, torneio, ...); os que saem sozinhos não interessam
         on = [oid for oid, ov in self.mgr.overlays.items() if ov.is_on and not ov.auto_clear_s]
         self.on_air_changed.emit(on)
+
+    def _ov_name(self, oid: str) -> str:
+        ov = self.mgr.get(oid)
+        return getattr(ov, "name", oid) if ov else oid
 
     def shutdown_match(self):
         """Trocar de jogo sem o terminar: grava-o (fica em pausa) e tira o grafismo dele do ar."""

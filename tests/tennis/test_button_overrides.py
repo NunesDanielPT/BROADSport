@@ -74,6 +74,8 @@ def test_user_pvp_on_matchup_button(ws):
     assert "★" in next(b for b in w.live.ov_buttons if b.overlay_id == "matchup").text()
 
     w.engine.overlays.take("matchup")
+    import time
+    time.sleep(0.6)
     img, _ = w.engine.overlays.render()
     assert img[..., 3].max() > 0
 
@@ -102,6 +104,8 @@ def test_editable_versions_presets_and_pvp(ws):
     # o P vs P original existe e desenha
     mgr.take("pvp")
     assert mgr.get("pvp").data["player_a"]["last_name"] == "Borges"
+    import time
+    time.sleep(0.6)                 # deixar a animação de entrada começar
     img, _ = mgr.render()
     assert img[..., 3].max() > 0
     mgr.clear_all()
@@ -181,6 +185,39 @@ def test_player_card_side_and_player_and_corrections(ws):
     assert live.match.point_labels() == ("15", "0")
     dlg._do(lambda: live.match.add_game(1))
     assert live.match.current_set.games == [0, 1]
-    assert dlg.table.rowCount() == len(live.match.records)
+    assert dlg.table.rowCount() == len(live.match.active_indexes())
     saved = w.db.get_match(live.uid)["data"]["records"]
     assert len(saved) == len(live.match.records)          # gravado logo
+
+
+def test_logs_dialog_delete_and_restore(ws):
+    from broadsport.sports.tennis.ui.logs_dialog import LogsDialog
+
+    w, _ = ws
+    w.prep._new()
+    w.prep._flush()
+    w.prep._go_live()
+    live = w.live
+    live.fault_btn.setChecked(True)
+    live._toggle_fault()
+    live._point(0)                     # ponto com falta no 1.º serviço
+    live._point(1)
+    w.engine.overlays.take("scorebug")
+    dlg = LogsDialog(lambda: live.match, live.pres.names(), live.ops, live._after_change)
+    kinds = [e["kind"] for e in dlg.entries]
+    assert kinds.count("point") == 2 and kinds.count("fault") == 1 and "gfx" in kinds
+    row = next(i for i, e in enumerate(dlg.entries) if e["kind"] == "point" and e["index"] == 1)
+    dlg.table.selectRow(row)
+    dlg._toggle()                                       # apagar o ponto do B
+    assert live.match.point_labels() == ("15", "0")
+    row = next(i for i, e in enumerate(dlg.entries) if e["kind"] == "point" and e["index"] == 1)
+    assert dlg.entries[row]["deleted"]
+    dlg.table.selectRow(row)
+    dlg._toggle()                                       # repor
+    assert live.match.point_labels() == ("15", "15")
+    row = next(i for i, e in enumerate(dlg.entries) if e["kind"] == "fault")
+    dlg.table.selectRow(row)
+    dlg._toggle()                                       # apagar a falta
+    assert live.match.records[0].serve == 1
+    saved = w.db.get_match(live.uid)
+    assert saved["tracking"]["ops"] and saved["data"]["records"][0]["fault_deleted"]

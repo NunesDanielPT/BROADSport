@@ -113,6 +113,8 @@ class PointRecord:
     kind: str = PointKind.NORMAL.value
     at_net: int | None = None          # quem subiu à rede neste ponto (opcional)
     t: float = field(default_factory=time.time)
+    deleted: bool = False              # apagado nos LOGS (fica guardado para se poder repor)
+    fault_deleted: bool = False        # a falta do 1.º serviço deste ponto foi apagada nos LOGS
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -233,19 +235,29 @@ class TennisMatch:
         self._apply(rec)
         return rec
 
+    def active_indexes(self) -> list[int]:
+        return [i for i, r in enumerate(self.records) if not r.deleted]
+
+    @property
+    def has_points(self) -> bool:
+        return any(not r.deleted for r in self.records)
+
     def undo(self) -> PointRecord | None:
-        if not self.records:
+        """Apaga o último ponto (fica nos LOGS e pode ser reposto)."""
+        act = self.active_indexes()
+        if not act:
             return None
-        rec = self.records.pop()
+        rec = self.records[act[-1]]
+        rec.deleted = True
         self.replay()
         return rec
 
-    # -- correções do operador (marcação errada) -----------------------------------
+    # -- correções do operador (marcação errada) — nada se perde: apagado = marcado como apagado --
     def remove_last_point_of(self, side: int) -> bool:
-        """Tira o último ponto dado a `side` (onde quer que esteja) e recalcula tudo."""
-        for i in range(len(self.records) - 1, -1, -1):
+        """Apaga o último ponto dado a `side` (onde quer que esteja) e recalcula tudo."""
+        for i in reversed(self.active_indexes()):
             if self.records[i].winner == side:
-                del self.records[i]
+                self.records[i].deleted = True
                 self.replay()
                 return True
         return False
@@ -267,18 +279,36 @@ class TennisMatch:
             self.add_correction_point(side)
 
     def remove_game(self, side: int) -> bool:
-        """Tira o último jogo ganho por `side` (todos os pontos desse jogo, dos dois jogadores)."""
+        """Apaga o último jogo ganho por `side` (todos os pontos desse jogo, dos dois jogadores)."""
         end = next((i for i in range(len(self.contexts) - 1, -1, -1) if self.contexts[i].game_won_by == side), None)
         if end is None:
             return False
         start = next((i + 1 for i in range(end - 1, -1, -1) if self.contexts[i].game_won_by is not None), 0)
-        del self.records[start:end + 1]
+        act = self.active_indexes()
+        for k in range(start, end + 1):
+            self.records[act[k]].deleted = True
         self.replay()
         return True
 
     def delete_record(self, index: int) -> None:
-        del self.records[index]
+        self.records[index].deleted = True
         self.replay()
+
+    def restore_record(self, index: int) -> None:
+        self.records[index].deleted = False
+        self.replay()
+
+    def delete_fault(self, index: int) -> None:
+        r = self.records[index]
+        if r.serve == 2 and r.kind != PointKind.DOUBLE_FAULT.value:
+            r.serve, r.fault_deleted = 1, True
+            self.replay()
+
+    def restore_fault(self, index: int) -> None:
+        r = self.records[index]
+        if r.fault_deleted:
+            r.serve, r.fault_deleted = 2, False
+            self.replay()
 
     def swap_record_winner(self, index: int) -> None:
         r = self.records[index]
@@ -296,6 +326,8 @@ class TennisMatch:
         sim = TennisMatch(self.format, self.first_server, self.a_starts_near)
         out = []
         for i, r in enumerate(self.records):
+            if r.deleted:
+                continue
             srv = sim.server
             sim.records.append(r)
             sim._apply(r)
@@ -310,7 +342,8 @@ class TennisMatch:
             self.records = list(records)
         self._reset()
         for r in self.records:
-            self._apply(r)
+            if not r.deleted:
+                self._apply(r)
 
     def _apply(self, rec: PointRecord) -> None:
         w = rec.winner
