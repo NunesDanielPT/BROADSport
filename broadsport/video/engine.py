@@ -94,7 +94,8 @@ class BroadcastEngine:
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self.frame_listeners: list[Callable[[VideoFrame], None]] = []
-        self._straight_cache: tuple[int, np.ndarray] | None = None
+        self._straight_cache: tuple[np.ndarray, np.ndarray] | None = None
+        self._split_cache: tuple[np.ndarray, tuple[np.ndarray, np.ndarray]] | None = None
         # sinal de teste (barras + 1 kHz): quando ativo substitui o grafismo em TODAS as saídas
         self.test_signal = None            # SignalSettings ou None
         self._test_tone = None
@@ -163,13 +164,20 @@ class BroadcastEngine:
     def latest_input(self) -> VideoFrame | None:
         return self.input.latest() if self.input else None
 
-    def _straight(self, pm: np.ndarray) -> np.ndarray:
-        key = id(pm)
-        if self._straight_cache and self._straight_cache[0] == key:
+    def _straight(self, pm: np.ndarray, bbox=None) -> np.ndarray:
+        if self._straight_cache and self._straight_cache[0] is pm:
             return self._straight_cache[1]
-        st = unpremultiply(pm)
-        self._straight_cache = (key, st)
+        st = unpremultiply(pm, bbox) if bbox is not None else np.zeros_like(pm)
+        self._straight_cache = (pm, st)
         return st
+
+    def _split(self, pm: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """FILL + KEY da mesma imagem só se calculam uma vez (o grafismo parado não gasta CPU)."""
+        if self._split_cache and self._split_cache[0] is pm:
+            return self._split_cache[1]
+        fk = fill_and_key(pm)
+        self._split_cache = (pm, fk)
+        return fk
 
     # -- sinal de teste -------------------------------------------------------------
     def start_test(self, cfg) -> None:
@@ -215,14 +223,12 @@ class BroadcastEngine:
                     self._send_test()
                     raise _Skip
                 fill, bbox = self.overlays.render()
-                split = None
                 for cfg, out in self.outputs:
                     if cfg.mode in (OUT_FILL, OUT_KEY):
-                        if split is None:
-                            split = fill_and_key(fill)
+                        split = self._split(fill)
                         out.send(split[0] if cfg.mode == OUT_FILL else split[1], premultiplied=True)
                     else:  # NDI com alfa / DeckLink fill+key pelo keyer da placa
-                        frame = self._straight(fill) if out.wants_straight_alpha else fill
+                        frame = self._straight(fill, bbox) if out.wants_straight_alpha else fill
                         out.send(frame, premultiplied=not out.wants_straight_alpha)
                 if self.input:
                     self.status["entrada"] = (f"{self.input.name}: erro {self.input.error}" if self.input.error

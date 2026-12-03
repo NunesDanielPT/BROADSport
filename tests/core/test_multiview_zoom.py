@@ -28,3 +28,29 @@ def test_render_crop_and_toggle():
     assert not win.zoom
     win.timer.stop()
     win.close()
+
+
+def test_update_data_only_bumps_on_change():
+    from broadsport.overlays.production import CommentatorsCard
+
+    ov = CommentatorsCard()
+    ov.update_data(names=["A"])
+    v = ov._data_version
+    ov.update_data(names=["A"])
+    assert ov._data_version == v               # igual: a imagem em cache serve
+    ov.update_data(names=["B"])
+    assert ov._data_version == v + 1
+    lst = ov.data["names"]
+    lst.append("C")
+    ov.update_data(names=lst)                  # mesma lista alterada no sítio: conta como mudança
+    assert ov._data_version == v + 2
+
+
+def test_straight_alpha_bbox_matches_full():
+    import numpy as np
+
+    from broadsport.overlays.base import unpremultiply
+
+    a = np.zeros((40, 60, 4), np.uint8)
+    a[10:20, 5:30] = (40, 80, 120, 128)
+    assert (unpremultiply(a, (5, 10, 30, 20)) == unpremultiply(a)).all()

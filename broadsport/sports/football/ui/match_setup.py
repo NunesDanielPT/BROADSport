@@ -363,9 +363,15 @@ class FootballMatchForm(QWidget):
 
     def _pick_comp_logo(self):
         name = self.competition.currentText().strip()
-        if not name:
-            return
-        path, _ = QFileDialog.getOpenFileName(self, "Logótipo da competição", "", "Imagens (*.png *.jpg *.svg *.webp)")
+        if not name:     # antes não fazia nada sem nome: agora pede-o
+            from PySide6.QtWidgets import QInputDialog
+            name, ok = QInputDialog.getText(self, "Logótipo da competição",
+                                            "Nome da competição (ex.: Liga Portugal, Taça de Portugal):")
+            name = name.strip()
+            if not ok or not name:
+                return
+            self.competition.setCurrentText(name)
+        path, _ = QFileDialog.getOpenFileName(self, "Logótipo da competição", "", "Imagens (*.png *.jpg *.jpeg *.svg *.webp *.bmp)")
         if path:
             self.db.save_competition(name, self.db.store_image(path, "logos", f"competicao-{name}"))
             self._show_comp_logo()
@@ -373,7 +379,7 @@ class FootballMatchForm(QWidget):
 
     def _pick_sponsors(self):
         paths, _ = QFileDialog.getOpenFileNames(self, "Logótipos dos patrocinadores", "",
-                                                "Imagens (*.png *.jpg *.svg *.webp)")
+                                                "Imagens (*.png *.jpg *.jpeg *.svg *.webp *.bmp)")
         for pth in paths:
             self.sponsors.append(self.db.store_image(pth, "patrocinadores", f"sp-{len(self.sponsors)}-{pth[-12:]}"))
         self._texts()

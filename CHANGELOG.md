@@ -1,5 +1,12 @@
 # BROADSport — novidades
 
+## 0.1.24
+
+- **Mais leve**: o multiview já não redesenha todos os grafismos 10 vezes por segundo (só quando os dados mudam), o vídeo de entrada é reduzido uma vez para os quadros e o fundo xadrez é um padrão — cerca de 4x menos trabalho por atualização
+- Saídas: FILL + KEY e o alfa do NDI só se calculam quando o grafismo muda, e só na zona com grafismo
+- Os grafismos só se redesenham quando os dados mudam mesmo (antes o relógio do futebol obrigava a redesenhar todos a cada segundo)
+- Futebol: **Logótipo da competição** com a competição vazia agora pede o nome (antes não fazia nada)
+
 ## 0.1.23
 
 - **Multiview ampliado para ler (Ctrl+Shift+M)**, em todos os desportos: cada grafismo ocupa o quadro todo para se lerem bem os nomes e números; só no multiview — o ar não muda. Carregar outra vez volta à posição real (no multiview em janela também com a tecla Z)

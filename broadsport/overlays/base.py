@@ -53,8 +53,20 @@ class Overlay:
 
     # -- controlo -----------------------------------------------------------
     def update_data(self, **data) -> None:
+        # só conta como mudança se algo mudou: assim a imagem em cache (saída e multiview) é reaproveitada
+        changed = False
+        for k, v in data.items():
+            old = self.data.get(k, _MISSING)
+            try:
+                diff = old is _MISSING or (old is v and isinstance(v, (list, dict, set))) or bool(old != v)
+            except Exception:          # ex.: arrays numpy
+                diff = True
+            if diff:
+                changed = True
+                break
         self.data.update(data)
-        self._data_version += 1
+        if changed:
+            self._data_version += 1
 
     def progress(self, now: float, duration: float) -> float:
         """0 = fora, 1 = totalmente no ar."""
@@ -239,8 +251,19 @@ def alpha_bbox(bgra: np.ndarray) -> tuple[int, int, int, int] | None:
     return int(cols[0]), int(rows[0]), int(cols[-1]) + 1, int(rows[-1]) + 1
 
 
-def unpremultiply(bgra: np.ndarray) -> np.ndarray:
-    """Converte alfa pré-multiplicado em alfa 'direto' (o que o NDI espera)."""
+_MISSING = object()
+
+
+def unpremultiply(bgra: np.ndarray, bbox: tuple[int, int, int, int] | None = None) -> np.ndarray:
+    """Converte alfa pré-multiplicado em alfa 'direto' (o que o NDI espera).
+
+    Com `bbox` só trabalha na zona com grafismo (fora dela é tudo 0 e fica igual) — muito mais rápido.
+    """
+    if bbox is not None:
+        out = np.zeros_like(bgra)
+        x0, y0, x1, y1 = bbox
+        out[y0:y1, x0:x1] = unpremultiply(bgra[y0:y1, x0:x1])
+        return out
     out = bgra.copy()
     a = bgra[:, :, 3:4].astype(np.uint16)
     nz = a[:, :, 0] > 0

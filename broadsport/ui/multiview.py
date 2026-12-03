@@ -53,7 +53,8 @@ class MultiviewWindow(QWidget):
         self._input_img: QImage | None = None
         self._pgm_img: QImage | None = None
         self.zoom = bool(getattr(cfg, "zoom", False))
-        self._crops: dict[str, QImage | None] = {}
+        self._crops: dict[str, tuple] = {}       # id -> (chave, imagem recortada)
+        self._tiles: dict[str, tuple] = {}       # id -> (chave, imagem do quadro)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
         self.timer.start(int(1000 / max(1, cfg.fps)))
@@ -74,18 +75,23 @@ class MultiviewWindow(QWidget):
 
     def set_zoom(self, on: bool) -> None:
         self.zoom = on
-        self._crops.clear()
         self.update()
 
     # -- dados ---------------------------------------------------------------------
     def _tick(self):
         try:
             frame = self.engine.latest_input()
-            self._input_img = bgra_to_qimage(frame.bgra) if frame is not None else None
+            if frame is not None:   # reduzir já: desenhar 1080p em cada quadro, 10x/s, gasta muito CPU
+                import cv2
+                b = frame.bgra
+                if b.shape[1] > 960:
+                    b = cv2.resize(b, (960, int(b.shape[0] * 960 / b.shape[1])), interpolation=cv2.INTER_AREA)
+                self._input_img = bgra_to_qimage(b)
+            else:
+                self._input_img = None
             self._pgm_img = bgra_to_qimage(self.engine.preview(max_width=960))
         except Exception:
             pass
-        self._crops.clear()
         self.update()
 
     def tiles(self) -> list[tuple[str, object]]:
@@ -160,12 +166,7 @@ class MultiviewWindow(QWidget):
                     p.fillRect(area, QColor(0, 0, 0, 70))
                 else:
                     self._checker(p, area)
-                p.translate(area.topLeft())
-                try:
-                    ov.draw_preview(p, int(vid_w), int(vid_h), mgr.theme, vid_h / 1080.0 * mgr.theme.scale)
-                except Exception as exc:
-                    p.setPen(QColor("red"))
-                    p.drawText(QRectF(0, 0, vid_w, vid_h), Qt.AlignmentFlag.AlignCenter, f"erro: {exc}")
+                p.drawImage(area.topLeft(), self._tile(ov, mgr, int(vid_w), int(vid_h)))
             p.restore()
             # moldura + etiqueta
             p.setPen(QPen(TALLY if on_air else QColor("#2A3342"), 4 if on_air else 1))
@@ -186,12 +187,42 @@ class MultiviewWindow(QWidget):
                    int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), time.strftime("%H:%M:%S"))
         p.end()
 
+    @staticmethod
+    def _key(ov, mgr, *extra):
+        try:
+            anim = ov.anim_key(time.monotonic(), mgr.duration)
+        except Exception:
+            anim = None
+        return (ov._data_version, anim, id(mgr.theme), getattr(mgr.theme, "scale", 1)) + extra
+
+    def _tile(self, ov, mgr, w: int, h: int) -> QImage:
+        """O grafismo no tamanho do quadro; só se redesenha quando os dados mudam."""
+        key = self._key(ov, mgr, w, h)
+        hit = self._tiles.get(ov.id)
+        if hit and hit[0] == key:
+            return hit[1]
+        img = QImage(max(1, w), max(1, h), QImage.Format.Format_ARGB32_Premultiplied)
+        img.fill(Qt.GlobalColor.transparent)
+        p = QPainter(img)
+        p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.TextAntialiasing
+                         | QPainter.RenderHint.SmoothPixmapTransform)
+        try:
+            ov.draw_preview(p, w, h, mgr.theme, h / 1080.0 * mgr.theme.scale)
+        except Exception as exc:
+            p.setPen(QColor("red"))
+            p.drawText(QRectF(0, 0, w, h), Qt.AlignmentFlag.AlignCenter, f"erro: {exc}")
+        p.end()
+        self._tiles[ov.id] = (key, img)
+        return img
+
     def _crop(self, ov, mgr) -> QImage | None:
         """O grafismo desenhado sozinho e recortado à volta do que tem (só para o multiview)."""
-        if ov.id in self._crops:
-            return self._crops[ov.id]
+        key = self._key(ov, mgr)
+        hit = self._crops.get(ov.id)
+        if hit and hit[0] == key:
+            return hit[1]
         crop = render_crop(ov, mgr)
-        self._crops[ov.id] = crop
+        self._crops[ov.id] = (key, crop)
         return crop
 
     @staticmethod
@@ -203,19 +234,21 @@ class MultiviewWindow(QWidget):
             return
         p.drawImage(area, img)
 
-    @staticmethod
-    def _checker(p: QPainter, area: QRectF):
-        p.fillRect(area, QColor("#1b2028"))
-        cell = max(8.0, area.width() / 40)
-        y = area.top()
-        k = 0
-        while y < area.bottom():
-            x = area.left() + (cell if k % 2 else 0)
-            while x < area.right():
-                p.fillRect(QRectF(x, y, cell, cell), QColor("#232a34"))
-                x += cell * 2
-            y += cell
-            k += 1
+    _checker_brush = None
+
+    @classmethod
+    def _checker(cls, p: QPainter, area: QRectF):
+        """Xadrez de "transparente" — um padrão feito uma vez (antes eram milhares de retângulos)."""
+        if cls._checker_brush is None:
+            from PySide6.QtGui import QBrush, QPixmap
+            pm = QPixmap(32, 32)
+            pm.fill(QColor("#1b2028"))
+            q = QPainter(pm)
+            q.fillRect(0, 0, 16, 16, QColor("#232a34"))
+            q.fillRect(16, 16, 16, 16, QColor("#232a34"))
+            q.end()
+            cls._checker_brush = QBrush(pm)
+        p.fillRect(area, cls._checker_brush)
 
 
 def render_crop(ov, mgr, w: int = 1280, h: int = 720) -> QImage | None:
