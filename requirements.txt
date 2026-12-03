@@ -1,5 +1,8 @@
 # Interface e grafismo
-PySide6-Essentials>=6.7
+PySide6-Essentials==6.12.1
+PySide6-Addons==6.12.1
+# browser interno para importar jogadores do site da ATP
+PySide6-WebEngine==6.12.1.140
 numpy>=1.26
 opencv-python-headless>=4.9
 # Tracking (IA): no Windows usa a placa gráfica via DirectML (NVIDIA, AMD ou Intel)

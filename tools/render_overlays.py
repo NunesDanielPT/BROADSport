@@ -26,9 +26,11 @@ from broadsport.sports.tennis.scoring import A, B, PRESETS, PointKind, TennisMat
 
 SAMPLE_PLAYERS = [
     {"first_name": "João", "last_name": "Silva", "short_name": "J. SILVA", "country_code": "POR",
-     "birth_date": "1998-03-14", "height_cm": 188, "plays": "Destro", "ranking": 24, "titles": 3, "career_high": 18},
+     "birth_date": "1998-03-14", "height_cm": 188, "weight_kg": 80, "turned_pro": 2017, "plays": "Destro", "ranking": 24,
+     "titles": 3, "career_high": 18, "coach": "Rui Costa"},
     {"first_name": "Marco", "last_name": "Rossi", "short_name": "M. ROSSI", "country_code": "ITA",
-     "birth_date": "2001-08-02", "height_cm": 193, "plays": "Canhoto", "ranking": 11, "titles": 6, "career_high": 7},
+     "birth_date": "2001-08-02", "height_cm": 193, "weight_kg": 86, "turned_pro": 2019, "plays": "Canhoto", "ranking": 11,
+     "titles": 6, "career_high": 7},
 ]
 
 

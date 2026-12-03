@@ -1,5 +1,13 @@
 # BROADSport — novidades
 
+## 0.1.6
+
+- ATP: importação com browser interno (o mesmo motor do Chrome). Abre a página da ATP como um browser normal e traz ranking atual, melhor ranking, idade, altura (cm), peso (kg), profissional desde, país com BANDEIRA, treinador, mão, esquerda, títulos e FOTOGRAFIA
+- Funciona com link (ex.: …/players/carlos-alcaraz/a0e2/overview), colando o link no nome do jogador, ou procurando no site da ATP dentro do programa (ao abrir a página do jogador, importa sozinho)
+- Bandeiras nos grafismos (marcador, apresentações, resultado) em vez do código do país
+- Apresentações mostram peso, profissional desde, melhor ranking e treinador
+- Instalador inclui todos os desportos (padel, futsal e os 'Em breve' faltavam na versão anterior)
+
 ## 0.1.5
 
 - Multiview nos ecrãs secundários (saídas HDMI da gráfica): PGM, entrada limpa e todos os grafismos como ficam no ar, mesmo os que não estão, com moldura vermelha nos que estão no ar. Nunca usa o ecrã principal. Saídas ▸ Multiview (Ctrl+M) e passo "Multiview" na configuração

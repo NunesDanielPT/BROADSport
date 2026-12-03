@@ -35,6 +35,22 @@ from ..scoring import A, B, PRESETS, PointKind, TennisMatch
 from ..stats import STAT_SETS
 from .dialogs import AtpSearchDialog, CalibrationDialog, PlayerDialog
 
+
+def import_from_atp(parent, db: TennisDatabase, atp_id: str | None = None, query: str = "") -> int | None:
+    """Importa da ATP (browser interno) e grava na base de dados. Devolve o id local do jogador."""
+    from .atp_browser import import_with_browser, webengine_available
+
+    if not webengine_available():   # sem browser interno: janela antiga de pesquisa
+        dlg = AtpSearchDialog(db, query, parent)
+        return dlg.player_id if dlg.exec() else None
+    data = import_with_browser(parent, atp_id, query)
+    if not data:
+        return None
+    data.pop("_missing", None)
+    if not data.get("short_name") and data.get("last_name"):
+        data["short_name"] = f"{(data.get('first_name') or '')[:1]}. {data['last_name']}".upper().strip(". ")
+    return db.save_player(data)
+
 log = logging.getLogger(__name__)
 
 MESSAGES = ["", "Interrupção por chuva", "Tempo médico", "Desafio (Hawk-Eye)", "Aquecimento", "Pausa de casa de banho",
@@ -83,11 +99,9 @@ class PlayerPicker(QWidget):
         text = self.edit.text().strip()
         from .. import atp
         if atp.looks_like_atp_link(text):
-            dlg = PlayerDialog(self.db, {}, self)
-            dlg.atp_link.setText(text)
-            dlg._from_atp()
-            if dlg.exec() and dlg.player_id:
-                self.set_player(self.db.get_player(dlg.player_id))
+            pid = import_from_atp(self, self.db, atp_id=atp.id_from_url(text))
+            if pid:
+                self.set_player(self.db.get_player(pid))
             return
         rows = self.db.search_players(text, 2)
         if len(rows) == 1:
@@ -96,9 +110,9 @@ class PlayerPicker(QWidget):
             self._atp()
 
     def _atp(self):
-        dlg = AtpSearchDialog(self.db, self.edit.text().strip(), self)
-        if dlg.exec() and dlg.player_id:
-            self.set_player(self.db.get_player(dlg.player_id))
+        pid = import_from_atp(self, self.db, query=self.edit.text().strip())
+        if pid:
+            self.set_player(self.db.get_player(pid))
 
     def _edit(self):
         base = self.player or {"last_name": self.edit.text().strip()}
@@ -455,7 +469,7 @@ class TennisWorkspace(QWidget):
             self._fill_players()
 
     def _db_atp(self):
-        if AtpSearchDialog(self.db, self.db_filter.text().strip(), self).exec():
+        if import_from_atp(self, self.db, query=self.db_filter.text().strip()):
             self._fill_players()
 
     def _db_edit(self, *_):

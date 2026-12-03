@@ -49,10 +49,17 @@ Movimento) estão em `STAT_SETS`.
 
 ## Site da ATP
 
-Os endereços estão em `config/atp.json`. O site da ATP tem proteção anti-robô e pode recusar
-pedidos; nesse caso: *Abrir pesquisa no browser* → copiar o link do perfil → colar em
-*Importar link*. Se a ATP mudar o site, corrige-se o `atp.json` sem mexer no código.
-WTA ainda não tem pesquisa automática (os jogadores podem ser criados à mão).
+O site da ATP só entrega os dados a browsers, por isso o BROADSport tem um **browser interno** (o mesmo
+motor do Chrome) que abre a página da ATP como qualquer browser. Se o site mostrar uma verificação,
+ela aparece na janela e completa-se como no Chrome; o programa continua sozinho.
+
+- **Com link**: na ficha do jogador cole o link (ex.: `…/players/carlos-alcaraz/a0e2/overview`, serve qualquer
+  página do jogador) e carregue em *Ler da ATP*; ou cole o link no campo do nome do jogador e carregue Enter.
+- **Sem link**: *Procurar na ATP* abre o site; ao abrir a página do jogador a importação começa sozinha.
+- Traz: ranking atual, melhor ranking, idade (data de nascimento), altura (cm), peso (kg), profissional desde,
+  país + **bandeira**, treinador, mão, esquerda, títulos e **fotografia**.
+- Fotos em `%APPDATA%\BROADSport\fotos\tennis\`, bandeiras em `%APPDATA%\BROADSport\bandeiras\` (usadas em
+  todos os grafismos com esse país). Os endereços estão em `config/atp.json`.
 
 ## Tracking
 

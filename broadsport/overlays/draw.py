@@ -55,10 +55,69 @@ def fit_font(theme: Theme, value: str, max_w: float, px: float, weight=QFont.Wei
     return f
 
 
+def flag_path(code: str) -> str | None:
+    """Bandeira guardada ao importar jogadores da ATP: %APPDATA%\\BROADSport\\bandeiras\\<código>.svg"""
+    if not code:
+        return None
+    from broadsport.core.paths import data_dir
+
+    for ext in (".svg", ".png", ".jpg"):
+        f = data_dir() / "bandeiras" / f"{code.lower()}{ext}"
+        if f.exists():
+            return str(f)
+    return None
+
+
+@lru_cache(maxsize=64)
+def _svg(path: str):
+    from PySide6.QtSvg import QSvgRenderer
+
+    r = QSvgRenderer(path)
+    return r if r.isValid() else None
+
+
+def draw_flag(p: QPainter, rect: QRectF, path: str, radius: float = 0.0) -> bool:
+    """Desenha a bandeira a encher o retângulo (corta o excesso). Devolve False se não conseguir."""
+    p.save()
+    clip = QPainterPath()
+    clip.addRoundedRect(rect, radius, radius)
+    p.setClipPath(clip)
+    ok = False
+    if path.endswith(".svg"):
+        r = _svg(path)
+        if r is not None:
+            size = r.defaultSize()
+            k = max(rect.width() / max(1, size.width()), rect.height() / max(1, size.height()))
+            w, h = size.width() * k, size.height() * k
+            r.render(p, QRectF(rect.center().x() - w / 2, rect.center().y() - h / 2, w, h))
+            ok = True
+    else:
+        img = _load_image(path)
+        if img is not None:
+            k = max(rect.width() / img.width(), rect.height() / img.height())
+            w, h = img.width() * k, img.height() * k
+            p.drawImage(QRectF(rect.center().x() - w / 2, rect.center().y() - h / 2, w, h), img)
+            ok = True
+    p.restore()
+    return ok
+
+
 def country_chip(p: QPainter, rect: QRectF, code: str, theme: Theme) -> None:
+    """Bandeira (se existir) + código do país. Em caixas pequenas mostra só a bandeira."""
     if not code:
         return
-    panel(p, rect, theme.color("primary_light"), rect.height() * 0.15)
+    radius = rect.height() * 0.15
+    flag = flag_path(code)
+    if flag and rect.width() / rect.height() < 2.4:
+        if draw_flag(p, rect, flag, radius):
+            return
+    panel(p, rect, theme.color("primary_light"), radius)
+    if flag:
+        fw = rect.height() * 1.4
+        if draw_flag(p, QRectF(rect.left(), rect.top(), fw, rect.height()), flag, radius):
+            text(p, QRectF(rect.left() + fw, rect.top(), rect.width() - fw, rect.height()), code.upper()[:3],
+                 theme.font(rect.height() * 0.5, QFont.Weight.Bold), theme.color("text"), ALIGN_C)
+            return
     text(p, rect, code.upper()[:3], theme.font(rect.height() * 0.55, QFont.Weight.Bold), theme.color("text"), ALIGN_C)
 
 

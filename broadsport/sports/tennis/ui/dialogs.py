@@ -133,7 +133,8 @@ class PlayerDialog(QDialog):
         # importar da ATP a partir de um link (qualquer página do jogador serve)
         atp_row = QHBoxLayout()
         self.atp_link = QLineEdit()
-        self.atp_link.setPlaceholderText("Cole aqui o link do jogador na ATP (ex.: …/players/nuno-borges/bt72/player-stats)")
+        self.atp_link.setPlaceholderText("Link do jogador na ATP (ex.: …/players/carlos-alcaraz/a0e2/overview) — "
+                                         "ou deixe vazio e carregue em 'Ler da ATP' para procurar")
         self.atp_link.returnPressed.connect(self._from_atp)
         atp_row.addWidget(self.atp_link, 1)
         self.atp_btn = button("Ler da ATP", self._from_atp, "Primary")
@@ -243,8 +244,16 @@ class PlayerDialog(QDialog):
     def _from_atp(self):
         text = self.atp_link.text().strip()
         pid = atp.id_from_url(text) or (text.lower() if len(text) == 4 and text.isalnum() else None)
-        if not pid:
-            self.atp_msg.setText("Link inválido: deve ter /players/<nome>/<id>/ (ex.: …/nuno-borges/bt72/…).")
+        if text and not pid:
+            self.atp_msg.setText("Link inválido: deve ter /players/<nome>/<id>/ (ex.: …/carlos-alcaraz/a0e2/overview).")
+            return
+        from .atp_browser import import_with_browser, webengine_available
+
+        if webengine_available():
+            # browser verdadeiro dentro do programa: é assim que a ATP entrega os dados
+            data = import_with_browser(self, pid, query="" if pid else self.fields["last_name"].text().strip())
+            if data:
+                self._atp_done(data)
             return
         self.atp_btn.setEnabled(False)
         self.atp_msg.setText(f"A ler a ficha e a foto de {pid} na ATP…")
@@ -270,8 +279,11 @@ class PlayerDialog(QDialog):
         if not self.fields["short_name"].text() and data.get("last_name"):
             first = (data.get("first_name") or "")[:1]
             self.fields["short_name"].setText(f"{first}. {data['last_name']}".upper().strip(". "))
+        missing = data.get("_missing") or ([] if data.get("photo_path") else ["fotografia"])
+        if data.get("atp_id") and not self.atp_link.text().strip():
+            self.atp_link.setText(f"https://www.atptour.com/en/players/-/{data['atp_id']}/overview")
         self.atp_msg.setText("✔ Dados lidos da ATP. Confirme e carregue em Guardar."
-                             + ("" if data.get("photo_path") else " (A foto não veio — pode escolher uma à mão.)"))
+                             + (f" (Não veio: {', '.join(missing)}.)" if missing else ""))
 
     def _atp_failed(self, err: str):
         import logging

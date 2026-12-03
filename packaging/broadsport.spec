@@ -13,11 +13,15 @@ datas = [
     (str(ROOT / "packaging" / "icon.png"), "assets"),
 ]
 
-hidden = [
-    "broadsport.sports.tennis", "broadsport.sports.tennis.ui.workspace",
-    "broadsport.sports.football", "broadsport.sports.football.ui.workspace",
-    "broadsport.sports.cycling",
+import sys
+sys.path.insert(0, str(ROOT))
+from PyInstaller.utils.hooks import collect_submodules
+
+# todos os módulos do BROADSport (os desportos são descobertos em tempo de execução, por isso
+# o PyInstaller não os veria sozinho)
+hidden = collect_submodules("broadsport") + [
     "comtypes", "comtypes.client", "sounddevice", "psd_tools",
+    "PySide6.QtWebEngineWidgets", "PySide6.QtWebEngineCore", "PySide6.QtSvg",
 ]
 
 a = Analysis(

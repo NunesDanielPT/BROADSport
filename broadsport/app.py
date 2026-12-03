@@ -37,6 +37,12 @@ def main() -> int:
     from broadsport.video.engine import BroadcastEngine
 
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+    # o browser interno (importar da ATP) tem de ser carregado antes de criar a aplicação
+    QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
+    try:
+        import PySide6.QtWebEngineWidgets  # noqa: F401
+    except Exception:
+        logging.getLogger("broadsport").warning("Browser interno (QtWebEngine) indisponível")
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setStyle("Fusion")

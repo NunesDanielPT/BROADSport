@@ -180,13 +180,17 @@ def _player_facts(pl: dict) -> list[tuple[str, str]]:
     if age:
         facts.append(("IDADE", str(age)))
     if pl.get("height_cm"):
-        facts.append(("ALTURA", f"{int(pl['height_cm']) / 100:.2f} m"))
+        facts.append(("ALTURA", f"{int(pl['height_cm'])} cm"))
+    if pl.get("weight_kg"):
+        facts.append(("PESO", f"{int(pl['weight_kg'])} kg"))
+    if pl.get("turned_pro"):
+        facts.append(("PROFISSIONAL", str(pl["turned_pro"])))
+    if pl.get("career_high"):
+        facts.append(("MELHOR RANK.", f"#{pl['career_high']}"))
     if pl.get("plays"):
         facts.append(("JOGA", str(pl["plays"])))
     if pl.get("titles"):
         facts.append(("TÍTULOS", str(pl["titles"])))
-    if pl.get("career_high"):
-        facts.append(("MELHOR RANK.", f"#{pl['career_high']}"))
     return facts
 
 
@@ -199,9 +203,9 @@ class PlayerIntro(Overlay):
     def draw(self, p, w, h, t, s):
         pl = self.data.get("player") or {}
         x, y = t.pos("lower_third", w, h, (8, 78))
-        facts = _player_facts(pl)[:5]
+        facts = _player_facts(pl)[:6]
         photo_w = 150 * s
-        bw = max(760 * s, photo_w + 40 * s + 150 * s * max(1, len(facts)))
+        bw = max(760 * s, photo_w + 40 * s + 140 * s * max(1, len(facts)))
         bh = 150 * s
         r = QRectF(x, y - bh + 40 * s, bw, bh)
         panel(p, r, t.color("panel"), 8 * s)
@@ -213,6 +217,9 @@ class PlayerIntro(Overlay):
         name_font = fit_font(t, last.upper(), bw - photo_w - 140 * s, 46 * s, W.Bold)
         text(p, QRectF(cx, r.top() + 36 * s, bw - photo_w - 140 * s, 52 * s), last.upper(), name_font, t.color("text"))
         country_chip(p, QRectF(r.right() - 96 * s, r.top() + 22 * s, 76 * s, 40 * s), pl.get("country_code", ""), t)
+        if pl.get("coach"):
+            text(p, QRectF(r.right() - 420 * s, r.top() + 66 * s, 400 * s, 24 * s), f"TREINADOR  {pl['coach']}".upper(),
+                 t.font(15 * s, W.DemiBold), t.color("text_muted"), ALIGN_R)
         fy = r.top() + 96 * s
         col_w = (bw - photo_w - 40 * s) / max(1, len(facts))
         for i, (label, value) in enumerate(facts):
@@ -253,10 +260,14 @@ class MatchupCard(Overlay):
         rows = []
         from .database import age_from
         for label, fa, fb in (
-            ("RANKING", pa.get("ranking"), pb.get("ranking")),
+            ("RANKING", pa.get("ranking") and f"#{pa['ranking']}", pb.get("ranking") and f"#{pb['ranking']}"),
             ("IDADE", age_from(pa.get("birth_date")), age_from(pb.get("birth_date"))),
-            ("ALTURA", pa.get("height_cm") and f"{int(pa['height_cm']) / 100:.2f} m",
-             pb.get("height_cm") and f"{int(pb['height_cm']) / 100:.2f} m"),
+            ("ALTURA", pa.get("height_cm") and f"{int(pa['height_cm'])} cm",
+             pb.get("height_cm") and f"{int(pb['height_cm'])} cm"),
+            ("PESO", pa.get("weight_kg") and f"{int(pa['weight_kg'])} kg", pb.get("weight_kg") and f"{int(pb['weight_kg'])} kg"),
+            ("PROFISSIONAL", pa.get("turned_pro"), pb.get("turned_pro")),
+            ("MELHOR RANK.", pa.get("career_high") and f"#{pa['career_high']}",
+             pb.get("career_high") and f"#{pb['career_high']}"),
             ("JOGA", pa.get("plays"), pb.get("plays")),
             ("TÍTULOS", pa.get("titles"), pb.get("titles")),
         ):
