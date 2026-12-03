@@ -4,7 +4,7 @@
 
 `themes/default.json` define cores, letra, posições e duração da animação. Para criar um tema:
 copie o ficheiro (ex.: `themes/estoril.json`), mude as cores e escolha-o em
-*Definições ▸ Hardware e definições ▸ Geral*. Temas pessoais também podem ir para
+*Definições (Ctrl+,) ▸ Geral*. Temas pessoais também podem ir para
 `%APPDATA%\BROADSport\temas\`.
 
 - Cores: `#RRGGBB` ou `#AARRGGBB` (AA = opacidade, ex.: `#E60B1F3A` = 90 %).

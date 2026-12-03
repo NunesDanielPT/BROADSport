@@ -1,4 +1,4 @@
-"""Configuração inicial (e depois em Definições ▸ Hardware).
+"""Assistente da configuração inicial (os mesmos formulários aparecem como separadores em settings_dialog.py).
 
 Passos: Geral (língua/tema) ▸ Rede ▸ Áudio ▸ Entrada de vídeo ▸ Saídas ▸ Resumo.
 Tudo é guardado em settings.json (ver broadsport/core/settings.py).
@@ -298,7 +298,7 @@ class SetupWizard(QWidget):
         lay.addStretch()
 
         # Resumo
-        _, lay = self._page("Resumo", "Confirme e conclua. Pode mudar tudo mais tarde em Definições ▸ Hardware.")
+        _, lay = self._page("Resumo", "Confirme e conclua. Pode mudar tudo mais tarde em Definições (Ctrl+,).")
         self.summary = label("", wrap=True)
         self.summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         lay.addWidget(self.summary)

@@ -40,7 +40,8 @@ QTabBar::tab:selected {{ background: {PANEL_2}; color: {TEXT}; }}
 QTableWidget, QListWidget, QTreeWidget {{ background: #0E1218; border: 1px solid #2A3342; gridline-color: #232B38;
     alternate-background-color: #141A23; }}
 QHeaderView::section {{ background: {PANEL_2}; border: none; padding: 6px; color: {MUTED}; }}
-QScrollArea {{ border: none; }}
+QScrollArea {{ border: none; background: transparent; }}
+QScrollArea > QWidget > QWidget {{ background: transparent; }}
 QStatusBar {{ background: #0B0E13; color: {MUTED}; }}
 QMenuBar {{ background: #0B0E13; }} QMenuBar::item:selected {{ background: {PANEL_2}; }}
 QMenu {{ background: {PANEL}; border: 1px solid #2A3342; }} QMenu::item:selected {{ background: #2E3B52; }}

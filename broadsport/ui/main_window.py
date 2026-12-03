@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QMessageBox, QStackedWid
 
 from broadsport.core.settings import AppSettings, save_settings
 from broadsport.core.sports import get_sport
-from broadsport.version import APP_NAME, AUTHOR, __version__
+from broadsport.version import APP_NAME, __version__
 from broadsport.video.engine import BroadcastEngine
 
 from .home import HomePage
@@ -105,8 +105,11 @@ class MainWindow(QMainWindow):
         m.addAction(a)
 
         m = mb.addMenu("&Definições")
-        a = QAction("Hardware e definições...", self)
+        a = QAction("Definições...", self)
         a.setShortcut(QKeySequence("Ctrl+,"))
+        a.triggered.connect(lambda: self.show_settings())
+        m.addAction(a)
+        a = QAction("Assistente de configuração inicial...", self)
         a.triggered.connect(lambda: self.show_setup(first_run=False))
         m.addAction(a)
 
@@ -117,11 +120,14 @@ class MainWindow(QMainWindow):
         a = QAction("Procurar atualizações", self)
         a.triggered.connect(lambda: self.check_updates(manual=True))
         m.addAction(a)
+        a = QAction("Novidades", self)
+        a.triggered.connect(lambda: self.show_settings("Novidades"))
+        m.addAction(a)
         a = QAction("Atalhos de teclado", self)
-        a.triggered.connect(self._shortcuts)
+        a.triggered.connect(lambda: self.show_settings("Atalhos"))
         m.addAction(a)
         a = QAction("Sobre", self)
-        a.triggered.connect(self._about)
+        a.triggered.connect(lambda: self.show_settings("Sobre"))
         m.addAction(a)
 
     # -- navegação --------------------------------------------------------------------
@@ -146,14 +152,31 @@ class MainWindow(QMainWindow):
         else:
             self.show_home()
 
+    def show_settings(self, tab: str = ""):
+        """Definições numa janela com separadores (por cima do ecrã atual: o jogo continua no ar)."""
+        from .settings_dialog import SettingsDialog
+
+        dlg = SettingsDialog(self.settings, self, check_updates=lambda manual: self.check_updates(manual),
+                             shortcuts_text=self._shortcuts_text(), tab=tab)
+        if dlg.exec() and dlg.result_settings is not None:
+            self._apply_settings(dlg.result_settings)
+
     def show_setup(self, first_run: bool):
+        # o ecrã atual vai ser destruído: fechar já o desporto / testes, enquanto os objetos existem
+        self._close_workspace()
         page = SetupWizard(self.settings, first_run=first_run)
         page.finished.connect(self._setup_done)
         page.cancelled.connect(self.show_home)
         self._set_page(page)
 
     def _setup_done(self, s: AppSettings):
+        self._apply_settings(s)
+        self.show_home()
+
+    def _apply_settings(self, s: AppSettings):
+        s.session = self.settings.session        # o jogo em curso não é da conta das definições
         self.settings = s
+        self.engine.settings = s
         save_settings(s)
         try:
             self.engine.restart(s)
@@ -163,13 +186,12 @@ class MainWindow(QMainWindow):
         self.mv_action.setChecked(s.multiview.enabled)
         self.mv_action.blockSignals(False)
         self._apply_multiview()
-        self.show_home()
 
     def show_home(self):
         self._close_workspace()
         page = HomePage()
         page.sport_chosen.connect(self.open_sport)
-        page.open_settings.connect(lambda: self.show_setup(first_run=False))
+        page.open_settings.connect(lambda: self.show_settings())
         page.open_tests.connect(self.show_tests)
         self._set_page(page)
 
@@ -233,12 +255,15 @@ class MainWindow(QMainWindow):
         save_settings(self.settings)
 
     def _close_workspace(self):
+        from shiboken6 import isValid   # o Qt pode já ter apagado o ecrã (ex.: trocado por outra página)
+
         tp = getattr(self, "tests_page", None)
         if tp is not None:
-            tp.shutdown()
+            if isValid(tp):
+                tp.shutdown()
             self.tests_page = None
         if self.workspace is not None:
-            close = getattr(self.workspace, "shutdown", None)
+            close = getattr(self.workspace, "shutdown", None) if isValid(self.workspace) else None
             if close:
                 try:
                     close()
@@ -300,20 +325,13 @@ class MainWindow(QMainWindow):
         self.close()          # guarda o encontro, pára o vídeo e grava as definições
         QApplication.quit()
 
-    def _about(self):
-        QMessageBox.about(self, f"Sobre o {APP_NAME}",
-                          f"<h2>{APP_NAME}</h2><p>Versão {__version__}</p>"
-                          f"<p>Grafismo de broadcast desportivo: overlays, estatísticas e tracking "
-                          f"com entrada/saída NDI e Blackmagic DeckLink.</p>"
-                          f"<p><b>Feito por {AUTHOR}</b></p>")
-
-    def _shortcuts(self):
+    def _shortcuts_text(self) -> str:
         text = "Esc — tirar todo o grafismo do ar\nCtrl+H — menu de desportos\nCtrl+G — editor de grafismos\n" \
-               "Ctrl+, — definições"
+               "Ctrl+, — definições\nCtrl+M — multiview"
         sport_help = getattr(self.workspace, "HELP", "")   # cada desporto define os seus atalhos
         if sport_help:
             text += "\n\nNeste desporto:\n" + sport_help
-        QMessageBox.information(self, "Atalhos", text)
+        return text
 
     def closeEvent(self, ev):
         self.multiview.close()

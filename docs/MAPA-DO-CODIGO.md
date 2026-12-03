@@ -212,7 +212,8 @@ Interface comum: janela principal, configuração, menu, multiview, editor de gr
 | `main_window.py` | Janela principal: tutorial ▸ configuração ▸ menu de desportos ▸ ecrã do desporto. |
 | `multiview.py` | Multiview nos ecrãs secundários (saídas HDMI da placa gráfica). |
 | `production_panel.py` | Painel "Produção": árbitro, comentadores, identificação do veículo e drone (TAKE/CLEAR). |
-| `setup_wizard.py` | Configuração inicial (e depois em Definições ▸ Hardware). |
+| `settings_dialog.py` | Janela "Definições" (Ctrl+,) — separadores, como no MapSim. |
+| `setup_wizard.py` | Assistente da configuração inicial (os mesmos formulários aparecem como separadores em settings_dialog.py). |
 | `style.py` | Aspeto da interface (tema escuro). Mude as cores aqui. |
 | `template_editor.py` | Editor de grafismos personalizados (tipo GT Title Designer do vMix). |
 | `tests_page.py` | Aba "Testes": barras + identificação do veículo + tom de 1 kHz ("mil ciclos") para a continuidade. |

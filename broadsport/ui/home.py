@@ -27,7 +27,7 @@ class HomePage(QWidget):
         top.addLayout(title)
         top.addStretch()
         top.addWidget(button("Testes de sinal (barras + 1 kHz)", self.open_tests.emit))
-        top.addWidget(button("⚙  Hardware e definições", self.open_settings.emit))
+        top.addWidget(button("⚙  Definições", self.open_settings.emit))
         lay.addLayout(top)
 
         scroll = QScrollArea()

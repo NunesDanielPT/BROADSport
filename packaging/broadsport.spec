@@ -11,6 +11,7 @@ datas = [
     (str(ROOT / "models" / "README.md"), "models"),
     (str(ROOT / "broadsport" / "locales"), "broadsport/locales"),
     (str(ROOT / "packaging" / "icon.png"), "assets"),
+    (str(ROOT / "CHANGELOG.md"), "."),          # separador "Novidades" nas Definições
 ]
 
 import sys

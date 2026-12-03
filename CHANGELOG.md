@@ -1,5 +1,13 @@
 # BROADSport — novidades
 
+## 0.1.10
+
+- Corrigido o erro "Internal C++ object (QTimer) already deleted" que aparecia ao guardar as definições depois de abrir a aba Testes ou um desporto
+- Nova janela **Definições** (Ctrl+,) com separadores, como no MapSim: Geral, Rede, Áudio, Entrada de vídeo, Saídas, Multiview, Atalhos, Atualizações, Novidades e Sobre
+- Abre por cima do ecrã atual: o jogo continua no ar enquanto se mexe nas definições
+- **Atualizações**: versão instalada, procurar agora, procurar ao abrir; **Novidades**: lista de alterações de cada versão; **Sobre**: criador, GitHub, pasta de dados e registos
+- O assistente de configuração inicial continua disponível em Definições ▸ Assistente
+
 ## 0.1.9
 
 - Ténis e padel com dois modos: **Preparação** (jogadores, torneio, formato, árbitro, comentadores, base de dados, grafismos e Testes) e **Live** (só os botões de operação)
