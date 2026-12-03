@@ -98,13 +98,15 @@ class MatchSetupForm(QWidget):
         self.first_a, self.first_b = QRadioButton("A"), QRadioButton("B")
         self.near_a, self.near_b = QRadioButton("A"), QRadioButton("B")
         for a, b, title in ((self.first_a, self.first_b, "Primeiro a servir"),
-                            (self.near_a, self.near_b, "Perto da câmara no início")):
+                            (self.near_a, self.near_b, "No LADO 1 no início (tracking)")):
             row = QHBoxLayout()
             row.addWidget(a)
             row.addWidget(b)
             a.setChecked(True)
             a.toggled.connect(self._emit)
             f.addRow(title, _wrap(row))
+        g.layout().addRow(label("LADO 1 / LADO 2 vêm da calibração (Preparação ▸ Tracking). Nas mudanças de "
+                                "campo o programa troca sozinho.", "Muted", wrap=True))
         lay.addWidget(g)
 
         g = QGroupBox("Produção deste jogo")

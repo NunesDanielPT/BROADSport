@@ -185,7 +185,7 @@ Interface do ténis: ecrã de trabalho, base de dados, fichas, ATP e calibraçã
 |---|---|
 | `atp_browser.py` | Importar jogadores da ATP com um browser verdadeiro dentro do programa. |
 | `atp_search_dialog.py` | Pesquisa de jogadores na ATP sem browser interno (plano B quando o QtWebEngine não existe). |
-| `calibration_dialog.py` | Calibrar o campo: clicar nos 4 cantos na imagem da câmara (para o tracking). |
+| `calibration_dialog.py` | Calibrar o campo para o tracking (Preparação ▸ Tracking). |
 | `correction_dialog.py` | Janela "Corrigir marcador" (LIVE): acertar pontos marcados por engano. |
 | `database_tab.py` | Separador "Base de dados" do ténis/padel: jogadores, encontros, exportar e importar. |
 | `dialogs.py` | Compatibilidade: as janelas do ténis estão cada uma no seu ficheiro. |

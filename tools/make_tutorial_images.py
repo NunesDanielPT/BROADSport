@@ -38,9 +38,23 @@ def court_background(w=1920, h=1080) -> np.ndarray:
     inner = np.array([[600, 330], [1320, 330], [1590, 930], [330, 930]], np.int32)
     cv2.fillPoly(img, [inner], (170, 110, 52))
     cv2.polylines(img, [inner], True, (235, 235, 235), 4)
-    cv2.line(img, (465, 560), (1455, 560), (220, 220, 220), 6)        # rede
-    cv2.line(img, (900, 330), (900, 930), (235, 235, 235), 3)
+    for a, b in net_line(extend=0.9):                    # rede no meio verdadeiro (perspetiva)
+        cv2.line(img, a, b, (220, 220, 220), 6)
+    cv2.line(img, (960, 330), (960, 930), (235, 235, 235), 3)
     return img
+
+
+INNER = [[600, 330], [1320, 330], [1590, 930], [330, 930]]
+
+
+def net_line(extend: float = 0.0):
+    """Pontas da rede na imagem (meio do campo em perspetiva). extend = metros para fora das laterais."""
+    L, W = 23.77, 10.97
+    H = cv2.getPerspectiveTransform(np.array([[0, W], [0, 0], [L, 0], [L, W]], np.float32),
+                                    np.array([INNER[2], INNER[3], INNER[0], INNER[1]], np.float32))
+    pts = cv2.perspectiveTransform(np.array([[[L / 2, -extend]], [[L / 2, W + extend]]], np.float32), H)
+    a, b = pts.reshape(-1, 2)
+    return [(tuple(int(v) for v in a), tuple(int(v) for v in b))]
 
 
 def logo_png(path: Path) -> None:
@@ -117,6 +131,18 @@ def main() -> None:
         grab(d, name, app, (1180, 780))
         d.close()
 
+    # imagem de "câmara" (campo desenhado) como entrada, e o campo calibrado em cima dela
+    from broadsport.tracking.court import Calibration
+    from broadsport.video.base import VideoFrame
+
+    cam = cv2.cvtColor(court_background(), cv2.COLOR_BGR2BGRA)
+    engine.latest_input = lambda: VideoFrame(cam)
+    corners = INNER
+    net = [list(pt) for pt in net_line()[0]]
+    norm = lambda pts: [[x / 1920, y / 1080] for x, y in pts]  # noqa: E731
+    import broadsport.sports.tennis  # noqa: F401  (regista o campo)
+    Calibration("tennis", Calibration.order_corners(norm(corners), norm(net)), norm(net), 4.0, 2.5).save()
+
     # -- ténis: preparação -----------------------------------------------------------------
     ws = TennisWorkspace(engine)
     ws.setObjectName("Page")
@@ -146,6 +172,7 @@ def main() -> None:
     first = db.plans()[0]["uid"]
     ws.prep.refresh_list(first)
     tabs = ws.prep.tabs
+    ws.prep._refresh_cal_preview()
     for i, name in ((0, "prep-jogo.png"), (1, "prep-base-de-dados.png"), (2, "prep-grafismos.png"),
                     (3, "prep-tracking.png"), (4, "prep-testes.png")):
         tabs.setCurrentIndex(i)
@@ -159,8 +186,17 @@ def main() -> None:
     for side in (A, A, B, A, B, B, A, A):
         live._point(side)
     engine.overlays.take("scorebug")
+    live.track_on.setChecked(True)            # mostra campo, rede, área e lados no preview
+    live._tick()
     time.sleep(0.5)
     grab(ws, "live.png", app)
+    live.track_on.setChecked(False)
+
+    from broadsport.sports.tennis.ui.calibration_dialog import CalibrationDialog as _Cal
+
+    cd = _Cal(engine, "tennis")
+    grab(cd, "calibrar.png", app, (1320, 940))
+    cd.close()
 
     from broadsport.sports.tennis.ui.correction_dialog import CorrectionDialog
     from broadsport.sports.tennis.ui.logs_dialog import LogsDialog

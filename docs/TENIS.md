@@ -102,8 +102,9 @@ ela aparece na janela e completa-se como no Chrome; o programa continua sozinho.
 
 ## Tracking
 
-1. Preparação ▸ Tracking ▸ *Calibrar campo*: clicar nos 4 cantos exteriores do campo (linhas de pares) na imagem da câmara
-   principal, pela ordem pedida.
+1. Preparação ▸ Tracking ▸ *Calibrar campo*: clicar nos 4 cantos exteriores do campo (por qualquer
+   ordem) e nas 2 pontas da rede; ajustar a área fora do campo (m) e conferir LADO 1 / LADO 2.
+   No separador Jogo escolhe-se quem está no LADO 1 no início; troca sozinho nas mudanças de campo.
 2. No LIVE, *Ativar tracking*. O preview mostra o contorno do campo e as caixas A/B.
 3. *Mapa de calor / distância* mostra onde cada jogador andou e quantos metros fez.
 

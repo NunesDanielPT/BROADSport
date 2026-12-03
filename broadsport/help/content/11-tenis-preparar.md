@@ -19,7 +19,7 @@ Grafismos · Tracking · Testes**.
   no Torneio/ronda e nos seus grafismos (camada LOGO).
 - **Preset de grafismo**: o conjunto de grafismos que este jogo usa (ver *Grafismo — presets*).
 - **Formato** (ATP/WTA 3 sets, Grand Slam, pares, 1 set, padel…), **quem serve primeiro** e **quem
-  começa do lado da câmara** (o tracking usa isto para saber quem é quem).
+  está no LADO 1 no início** (os lados vêm da calibração; o tracking usa isto para saber quem é quem).
 - **Produção deste jogo**: árbitro e comentadores — vão sozinhos para os grafismos quando o jogo entra no Live.
 
 Tudo grava sozinho. Quando estiver pronto: **▶ IR PARA LIVE** (ou duplo clique no jogo).

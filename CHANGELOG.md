@@ -1,5 +1,13 @@
 # BROADSport — novidades
 
+## 0.1.16
+
+- **Calibração do tracking nova**: clicar nos 4 cantos por qualquer ordem e nas 2 pontas da **rede** — funciona com a câmara de frente, de lado ou em diagonal (a rede já não sai ao contrário); pontos arrastáveis para afinar
+- **Área fora do campo** ajustável (metros atrás das linhas de fundo e dos lados), desenhada a tracejado
+- **LADO 1 / LADO 2** desenhados na imagem com o nome do jogador; no jogo escolhe-se quem começa no Lado 1 e nas mudanças de campo troca sozinho
+- Botão **Trocar lados** no Live: corrige desde o início e passa os metros e o mapa de calor para o jogador certo
+- A travessia na mudança de campo já não conta como distância percorrida
+
 ## 0.1.15
 
 - **Tutorial completo** em Ajuda ▸ Tutorial (F1), por categorias: Início (bem-vindo, definições e hardware) e Ténis (preparar jogos, base de dados, testes, tracking, grafismo com exemplos em imagem, operação no Live, correções e LOGS, recuperação); também na primeira utilização

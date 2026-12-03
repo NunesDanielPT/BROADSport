@@ -381,33 +381,63 @@ class PrepView(QWidget):
 
     # -- tracking -----------------------------------------------------------------------
     def _build_tracking_tab(self) -> QWidget:
-        from broadsport.tracking.court import Calibration
+        from PySide6.QtWidgets import QLabel
 
         w = QWidget()
         lay = QVBoxLayout(w)
         lay.addWidget(label("Calibração do campo", "H2"))
         lay.addWidget(label(
-            "Com a câmara já no enquadramento do jogo, clique nos 4 cantos do campo. Fica guardada para os "
-            "jogos seguintes (só é preciso repetir se a câmara mudar). No LIVE liga-se e desliga-se o tracking, "
-            "pausa-se e zera-se; a calibração faz-se aqui.", "Muted", wrap=True))
+            "Com a câmara já no plano do jogo: clique nos 4 cantos do campo e nas 2 pontas da rede, escolha a "
+            "área fora do campo e confira o LADO 1 / LADO 2. Fica guardada para os jogos seguintes (só é preciso "
+            "repetir se a câmara mudar). Em que lado começa cada jogador escolhe-se no separador Jogo; nas "
+            "mudanças de campo troca sozinho.", "Muted", wrap=True))
         row = QHBoxLayout()
         row.addWidget(button("Calibrar campo…", self._calibrate, "Primary"))
+        row.addWidget(button("Atualizar imagem", self._refresh_cal_preview))
         self.cal_status = label("", "Muted")
         row.addWidget(self.cal_status, 1)
         lay.addLayout(row)
-        lay.addStretch()
-        self._show_cal(Calibration.load(self.sport_id))
+        self.cal_sides = label("", "H2")
+        lay.addWidget(self.cal_sides)
+        self.cal_preview = QLabel()
+        self.cal_preview.setMinimumHeight(360)
+        self.cal_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lay.addWidget(self.cal_preview, 1)
+        self._refresh_cal_preview()
         return w
 
-    def _show_cal(self, cal):
-        self.cal_status.setText("✔ Campo calibrado" if cal.valid else "⚠ Campo por calibrar")
+    def _refresh_cal_preview(self, *_):
+        from broadsport.tracking.court import Calibration
+        from broadsport.tracking.tracker import draw_calibration
+        from broadsport.ui.widgets import bgra_to_qimage
+        from PySide6.QtGui import QPixmap
+
+        cal = Calibration.load(self.sport_id)
+        if not cal.valid:
+            self.cal_status.setText("⚠ Campo por calibrar")
+        elif len(cal.net_points) != 2:
+            self.cal_status.setText("⚠ Calibração antiga (sem a rede): calibre outra vez para os lados ficarem certos")
+        else:
+            self.cal_status.setText("✔ Campo calibrado")
+        s = self.form.setup()
+        names = [p.get("short_name") or p.get("last_name") or d
+                 for p, d in zip(self.form_players(), ("Jogador A", "Jogador B"))]
+        first = 0 if s.get("a_near", True) else 1
+        self.cal_sides.setText(f"No início deste jogo:  LADO 1 = {names[first]}   ·   LADO 2 = {names[1 - first]}")
+        frame = self.engine.latest_input()
+        img = (frame.bgra if frame is not None else self.engine.program_frame()).copy()
+        if cal.valid:
+            draw_calibration(img, cal, names=(names[first], names[1 - first]))
+        pix = QPixmap.fromImage(bgra_to_qimage(img))
+        self.cal_preview.setPixmap(pix.scaled(960, 540, Qt.AspectRatioMode.KeepAspectRatio,
+                                              Qt.TransformationMode.SmoothTransformation))
 
     def _calibrate(self):
         from .calibration_dialog import CalibrationDialog
 
         dlg = CalibrationDialog(self.engine, self.sport_id, self)
         if dlg.exec():
-            self._show_cal(dlg.calibration)
+            self._refresh_cal_preview()
             self.calibrated.emit(dlg.calibration)
 
     def preview_context(self, side: int = 0) -> dict:
@@ -434,6 +464,8 @@ class PrepView(QWidget):
             self.db_tab.fill_matches()
         elif self.tabs.tabText(i) == "Grafismos":
             self._fill_overrides()
+        elif self.tabs.tabText(i) == "Tracking":
+            self._refresh_cal_preview()
 
     # =====================================================================
     # Ir para o LIVE

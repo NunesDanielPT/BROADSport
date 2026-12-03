@@ -221,3 +221,20 @@ def test_logs_dialog_delete_and_restore(ws):
     assert live.match.records[0].serve == 1
     saved = w.db.get_match(live.uid)
     assert saved["tracking"]["ops"] and saved["data"]["records"][0]["fault_deleted"]
+
+
+def test_swap_sides_in_live(ws):
+    w, _ = ws
+    w.prep._new()
+    w.prep._flush()
+    w.prep._go_live()
+    live = w.live
+    assert live.match.player_on_near_side == 0
+    live.tracker.players[0].distance_m = 100.0
+    live._swap_sides()
+    assert live.match.player_on_near_side == 1
+    assert live.tracker.players[1].distance_m == 100.0          # os metros já feitos passam para o outro
+    assert w.db.get_match(live.uid)["data"]["a_starts_near"] is False
+    for _ in range(4):                                         # 1.º jogo ganho -> mudança de campo
+        live._point(0)
+    assert live.match.player_on_near_side == 0

@@ -334,6 +334,9 @@ class LiveView(QWidget):
         self.track_pause.setCheckable(True)
         row.addWidget(self.track_pause)
         row.addWidget(button("Zerar", self._reset_tracking))
+        row.addWidget(button("Trocar lados", self._swap_sides,
+                             tooltip="Os jogadores estão trocados no tracking? Corrige agora e daqui para a frente "
+                                     "(as mudanças de campo continuam a trocar sozinhas)"))
         gl.addLayout(row)
         self.track_info = label("", "Muted", wrap=True)
         gl.addWidget(self.track_info)
@@ -531,6 +534,16 @@ class LiveView(QWidget):
         else:
             self.tracker.stop()
 
+    def _swap_sides(self):
+        """Correção: quem estava no lado 1 passa para o 2 (desde o início do jogo) e as contas do tracking
+        já feitas trocam de jogador."""
+        self.match.a_starts_near = not self.match.a_starts_near
+        self.match.replay()
+        tp = self.tracker.players
+        tp[0], tp[1] = tp[1], tp[0]
+        self._after_change()
+        self._tick()
+
     def _toggle_pause(self):
         self.tracker.paused = self.track_pause.isChecked()
 
@@ -557,6 +570,9 @@ class LiveView(QWidget):
     def _tick(self):
         p = self.tracker.players
         info = self.tracker.status_text()
+        names = self.pres.names()
+        on1 = self.match.player_on_near_side
+        info += f"\nLADO 1: {names[on1]}   ·   LADO 2: {names[1 - on1]}"
         if self.track_on.isChecked():
             info += f"\nA: {p[0].distance_m:.0f} m   B: {p[1].distance_m:.0f} m"
             if self.mgr.get("heatmap").is_on:

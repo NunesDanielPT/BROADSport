@@ -161,7 +161,11 @@ class NetSportTracker:
         inside = self.cal.inside_area(court)
         L = self.cal.spec.length
         near_player = self.side_of_near()
-        for half in (0, 1):  # 0 = meio-campo perto da câmara, 1 = do lado de lá
+        if near_player != getattr(self, "_last_near", near_player):
+            for p in self.players:           # mudança de campo: não contar a travessia como um passo
+                p.pos = None
+        self._last_near = near_player
+        for half in (0, 1):  # 0 = metade do LADO 1, 1 = metade do LADO 2
             mask = inside & ((court[:, 0] < L / 2) if half == 0 else (court[:, 0] >= L / 2))
             idx = np.flatnonzero(mask)
             if idx.size == 0:
@@ -198,18 +202,18 @@ class NetSportTracker:
         if mirrored:  # orientar: jogador A sempre à esquerda (x pequeno), B à direita
             x, y = s.length - x, s.width - y
         rows, cols = tr.heat.shape
-        gx = (x + s.margin_length) / (s.length + 2 * s.margin_length) * cols
-        gy = (y + s.margin_width) / (s.width + 2 * s.margin_width) * rows
+        ml, mw = self.cal.margins()
+        gx = (x + ml) / (s.length + 2 * ml) * cols
+        gy = (y + mw) / (s.width + 2 * mw) * rows
         if 0 <= gx < cols and 0 <= gy < rows:
             tr.heat[int(gy), int(gx)] += 1.0
 
     # -- dados para os grafismos --------------------------------------------------
     def movement_payload(self) -> dict:
-        s = self.cal.spec
         return {
             "distance_m": [p.distance_m for p in self.players],
             "heatmaps": [p.heat.copy() for p in self.players],
-            "margin_m": (s.margin_length, s.margin_width),
+            "margin_m": self.cal.margins(),
         }
 
     def to_dict(self) -> dict:
@@ -223,16 +227,16 @@ class NetSportTracker:
             if arr.shape == p.heat.shape:
                 p.heat = arr
 
+    def side_names(self) -> tuple[str, str]:
+        """("A", "B") se o jogador A está no lado 1 agora; ("B", "A") ao contrário."""
+        return ("A", "B") if self.side_of_near() == 0 else ("B", "A")
+
     def debug_draw(self, bgra: np.ndarray) -> np.ndarray:
         """Desenha linhas do campo calibrado e caixas dos jogadores (para o preview do operador)."""
         img = bgra.copy()
         h, w = img.shape[:2]
         if self.cal.valid:
-            s = self.cal.spec
-            outline = self.cal.to_image(np.array([[0, 0], [0, s.width], [s.length, s.width], [s.length, 0]]), w, h)
-            cv2.polylines(img, [outline.astype(np.int32)], True, (0, 255, 255, 255), 2, cv2.LINE_AA)
-            net = self.cal.to_image(np.array([[s.length / 2, -0.5], [s.length / 2, s.width + 0.5]]), w, h)
-            cv2.line(img, tuple(net[0].astype(int)), tuple(net[1].astype(int)), (0, 200, 255, 255), 2, cv2.LINE_AA)
+            draw_calibration(img, self.cal, names=self.side_names())
         colors = [(237, 128, 47, 255), (74, 153, 242, 255)]
         for i, p in enumerate(self.players):
             b = p.last_box
@@ -241,3 +245,41 @@ class NetSportTracker:
                 cv2.putText(img, "A" if i == 0 else "B", (int(b.x1), int(b.y1) - 8), cv2.FONT_HERSHEY_SIMPLEX, 1.0,
                             colors[i], 2, cv2.LINE_AA)
         return img
+
+
+def draw_calibration(img: np.ndarray, cal, names: tuple[str, str] | None = None) -> None:
+    """Desenha (por cima de uma imagem BGRA) o campo, a rede, a área fora do campo e os lados 1 / 2."""
+    h, w = img.shape[:2]
+    s = cal.spec
+    L, W = s.length, s.width
+    ml, mw = cal.margins()
+    outer = cal.to_image(np.array([[-ml, -mw], [-ml, W + mw], [L + ml, W + mw], [L + ml, -mw]], np.float32), w, h)
+    _dashed_poly(img, outer, (0, 150, 255, 255))
+    court = cal.to_image(np.array([[0, 0], [0, W], [L, W], [L, 0]], np.float32), w, h)
+    cv2.polylines(img, [court.astype(np.int32)], True, (0, 255, 255, 255), 2, cv2.LINE_AA)
+    net = cal.to_image(np.array([[L / 2, -0.9], [L / 2, W + 0.9]], np.float32), w, h)
+    cv2.line(img, tuple(net[0].astype(int)), tuple(net[1].astype(int)), (255, 255, 255, 255), 4, cv2.LINE_AA)
+    if len(cal.net_points) == 2:
+        for x, y in cal.net_points:
+            cv2.circle(img, (int(x * w), int(y * h)), 7, (255, 255, 0, 255), 2, cv2.LINE_AA)
+    cols = [(237, 128, 47, 255), (74, 153, 242, 255)]     # lado 1 azul, lado 2 laranja (BGR)
+    for k, xm in enumerate((L / 4, 3 * L / 4)):
+        c = cal.to_image(np.array([[xm, W / 2]], np.float32), w, h)[0]
+        txt = f"LADO {k + 1}" + (f" - {names[k]}" if names else "")
+        size = max(0.6, w / 1600)
+        (tw, th), _ = cv2.getTextSize(txt, cv2.FONT_HERSHEY_SIMPLEX, size, 2)
+        org = (int(c[0] - tw / 2), int(c[1] + th / 2))
+        pad = int(8 * size)
+        cv2.rectangle(img, (org[0] - pad, org[1] - th - pad), (org[0] + tw + pad, org[1] + pad), cols[k], -1)
+        cv2.putText(img, txt, org, cv2.FONT_HERSHEY_SIMPLEX, size, (255, 255, 255, 255), 2, cv2.LINE_AA)
+
+
+def _dashed_poly(img, pts, color, dash=14):
+    pts = np.asarray(pts, np.float32)
+    for i in range(len(pts)):
+        a, b = pts[i], pts[(i + 1) % len(pts)]
+        n = max(1, int(np.linalg.norm(b - a) / dash))
+        for k in range(0, n, 2):
+            p0 = a + (b - a) * (k / n)
+            p1 = a + (b - a) * (min(k + 1, n) / n)
+            cv2.line(img, tuple(p0.astype(int)), tuple(p1.astype(int)), color, 2, cv2.LINE_AA)
